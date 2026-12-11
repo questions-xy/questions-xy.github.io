@@ -74,6 +74,18 @@ content:
       - name: note
         label: 备注（可选）
         type: string
+      - name: link
+        label: 作品链接（可选）
+        type: string
+      - name: linkLabel
+        label: 链接按钮文字
+        type: string
+      - name: link2
+        label: 第二链接（可选，如制作说明）
+        type: string
+      - name: link2Label
+        label: 第二链接按钮文字
+        type: string
 
   - name: blog
     label: 手账文章

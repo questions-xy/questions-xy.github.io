@@ -41,6 +41,10 @@ export interface Work {
   accent: 'pink' | 'blue' | 'mint' | 'peach';
   featured?: boolean;
   note?: string;
+  link?: string;
+  linkLabel?: string;
+  link2?: string;
+  link2Label?: string;
 }
 
 export const workCategories = ['全部', '游戏', '网页', '影像', '3D'];

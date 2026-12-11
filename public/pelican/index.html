@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鹈鹕测试 · The Pelican Test</title>
+<style>
+  body{margin:0;background:#141318;color:#e9dcbe;font-family:"Noto Serif CJK SC",serif;
+       display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 16px}
+  h1{margin:0;font-size:34px;letter-spacing:.35em;text-indent:.35em}
+  .sub{color:#c9a45c;font-size:14px;letter-spacing:.2em}
+  canvas{width:min(1100px,96vw);aspect-ratio:16/9;background:#000;border:6px solid #8a6d3b;
+         outline:2px solid #c9a45c;cursor:pointer}
+  .bar{display:flex;gap:14px;align-items:center;width:min(1100px,96vw)}
+  button{background:#23222a;color:#f2e7cf;border:1px solid #c9a45c;border-radius:6px;
+         padding:8px 18px;font-size:15px;cursor:pointer;font-family:inherit}
+  input[type=range]{flex:1;accent-color:#c9a45c}
+  .note{color:#9a8f78;font-size:13px;max-width:900px;text-align:center;line-height:1.8}
+</style></head><body>
+<h1>鹈鹕测试</h1>
+<div class="sub">THE PELICAN TEST · 画面与音乐全部由代码生成</div>
+<canvas id="film" width="1280" height="720"></canvas>
+<div class="bar">
+  <button id="play">▶ 播放</button>
+  <button id="restart">↺ 重来</button>
+  <input id="scrub" type="range" min="0" step="0.01" value="0">
+  <span id="clock">0:00 / 2:17</span>
+</div>
+<p class="note">一只白鹈鹕骑着现代自行车，沿一条连续的路穿过二十幅不同时代的画。
+每一帧都是时间的纯函数：拖动进度条，任意时刻都能被当场重新画出来。
+配乐为代码合成的同一段主旋律，二十个时代各换一种乐器，过画框时响一声车铃。</p>
+<audio id="score" src="mix.mp3" preload="auto"></audio>
+<script src="bundle.js"></script>
+<p class="note"><a href="/blog/pelican-test/" style="color:#c9a45c">制作说明：用的什么 AI、什么提示词 →</a> · <a href="/works/" style="color:#c9a45c">回作品集</a></p>
+</body></html>

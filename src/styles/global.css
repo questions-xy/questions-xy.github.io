@@ -666,6 +666,28 @@ dialog.capsule-dialog::backdrop {
   line-height: 1.85;
   flex: 1;
 }
+.work-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.work-link {
+  display: inline-block;
+  padding: 0.42rem 1.05rem;
+  border-radius: 999px;
+  background: var(--pink-deep, #d96a9b);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.92rem;
+  text-decoration: none;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.work-link:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(217, 106, 155, 0.35); }
+.work-link.ghost {
+  background: transparent;
+  color: var(--pink-deep, #d96a9b);
+  border: 1.5px solid var(--pink-deep, #d96a9b);
+}
 .work-body .note {
   flex: none;
   font-size: 0.85rem;

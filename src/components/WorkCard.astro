@@ -28,6 +28,12 @@ const statusTone: Record<string, string> = {
     <h3>{work.title}</h3>
     <p>{work.description}</p>
     {work.note && <p class="note">{work.note}</p>}
+    {(work.link || work.link2) && (
+      <div class="work-links">
+        {work.link && <a class="work-link" href={work.link}>{work.linkLabel ?? '查看作品'}</a>}
+        {work.link2 && <a class="work-link ghost" href={work.link2}>{work.link2Label ?? '制作说明'}</a>}
+      </div>
+    )}
     <div class="tag-list">
       {work.tags.map((tag) => <span class="chip">#{tag}</span>)}
     </div>
