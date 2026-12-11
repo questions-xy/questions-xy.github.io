@@ -1,0 +1,78 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
+    (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+  );
+  return posts.map((post, index) => ({
+    params: { slug: post.id },
+    props: {
+      post,
+      newer: index > 0 ? posts[index - 1] : null,
+      older: index < posts.length - 1 ? posts[index + 1] : null,
+    },
+  }));
+}
+
+const { post, newer, older } = Astro.props;
+const { Content } = await render(post);
+
+const formatDate = (d: Date) =>
+  d.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
+---
+
+<BaseLayout title={post.data.title} description={post.data.description}>
+  <article class="card article">
+    <div class="meta">
+      <span class="chip pink">{post.data.category}</span>
+      <time datetime={post.data.pubDate.toISOString()}>
+        发布于 {formatDate(post.data.pubDate)}
+      </time>
+      {
+        post.data.updatedDate && (
+          <time datetime={post.data.updatedDate.toISOString()}>
+            · 更新于 {formatDate(post.data.updatedDate)}
+          </time>
+        )
+      }
+    </div>
+    <h1>{post.data.title}</h1>
+    {
+      post.data.tags.length > 0 && (
+        <div class="tag-list">
+          {post.data.tags.map((tag) => (
+            <a class="chip" href={`/blog/?tag=${encodeURIComponent(tag)}`}>
+              #{tag}
+            </a>
+          ))}
+        </div>
+      )
+    }
+    <div class="prose">
+      <Content />
+    </div>
+  </article>
+
+  <nav class="article-nav" aria-label="上一篇 / 下一篇">
+    {
+      older ? (
+        <a class="card" href={`/blog/${older.id}/`}>
+          <span class="dir">← 更早一篇</span>
+          {older.data.title}
+        </a>
+      ) : (
+        <span />
+      )
+    }
+    {
+      newer && (
+        <a class="card next" href={`/blog/${newer.id}/`}>
+          <span class="dir">更新一篇 →</span>
+          {newer.data.title}
+        </a>
+      )
+    }
+  </nav>
+</BaseLayout>

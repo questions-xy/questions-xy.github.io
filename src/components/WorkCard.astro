@@ -1,0 +1,39 @@
+---
+import type { Work } from '../data/site';
+
+interface Props {
+  work: Work;
+}
+
+const { work } = Astro.props;
+const icons: Record<Work['accent'], string> = {
+  pink: '✎',
+  blue: '♪',
+  mint: '⌂',
+  peach: '❀',
+};
+---
+
+<article
+  class="card work-card"
+  data-work
+  data-category={work.category}
+>
+  <div class={`work-banner ${work.accent}`} aria-hidden="true">
+    {icons[work.accent]}
+  </div>
+  <div class="work-body">
+    <div class="meta">
+      <span class="chip pink">{work.category}</span>
+      <span>{work.status}</span>
+      <span>·</span>
+      <span>{work.year}</span>
+    </div>
+    <h3>{work.title}</h3>
+    <p>{work.description}</p>
+    {work.note && <p class="note">{work.note}</p>}
+    <div class="tag-list">
+      {work.tags.map((tag) => <span class="chip">#{tag}</span>)}
+    </div>
+  </div>
+</article>

@@ -1,0 +1,173 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+);
+const categories = ['全部', ...new Set(posts.map((p) => p.data.category))];
+const tags = [...new Set(posts.flatMap((p) => p.data.tags))];
+
+const formatDate = (d: Date) =>
+  d.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
+---
+
+<BaseLayout title="博客" description="按时间线归档的全部文章，可以搜索和按分类、标签筛选。">
+  <h1 class="page-title">博客手账</h1>
+  <p class="page-lede">所有文章按时间贴在这条时间线上，可以搜索，也可以按分类和标签筛选。</p>
+
+  <section class="card toolbar" aria-label="文章筛选">
+    <label class="search-box">
+      <span aria-hidden="true">🔍</span>
+      <input
+        id="post-search"
+        type="search"
+        placeholder="搜索标题、摘要、标签……"
+        aria-label="搜索文章"
+      />
+    </label>
+    <div class="filter-row" role="group" aria-label="按分类筛选">
+      <span class="label">分类</span>
+      {
+        categories.map((cat) => (
+          <button
+            type="button"
+            class="filter-btn"
+            data-filter-category={cat}
+            aria-pressed={cat === '全部' ? 'true' : 'false'}
+          >
+            {cat}
+          </button>
+        ))
+      }
+    </div>
+    <div class="filter-row" role="group" aria-label="按标签筛选">
+      <span class="label">标签</span>
+      <button type="button" class="filter-btn" data-filter-tag="全部" aria-pressed="true">
+        全部
+      </button>
+      {
+        tags.map((tag) => (
+          <button
+            type="button"
+            class="filter-btn"
+            data-filter-tag={tag}
+            aria-pressed="false"
+          >
+            #{tag}
+          </button>
+        ))
+      }
+    </div>
+    <p class="result-count" id="result-count" aria-live="polite"></p>
+  </section>
+
+  <ol class="timeline" id="post-timeline">
+    {
+      posts.map((post) => (
+        <li
+          class="timeline-item"
+          data-post
+          data-category={post.data.category}
+          data-tags={post.data.tags.join(',')}
+          data-search={`${post.data.title} ${post.data.description} ${post.data.category} ${post.data.tags.join(' ')}`.toLowerCase()}
+        >
+          <article class="card timeline-card">
+            <div class="meta">
+              <time datetime={post.data.pubDate.toISOString()}>
+                {formatDate(post.data.pubDate)}
+              </time>
+              <span class="chip pink">{post.data.category}</span>
+            </div>
+            <h3>
+              <a href={`/blog/${post.id}/`}>{post.data.title}</a>
+            </h3>
+            <p>{post.data.description}</p>
+            {post.data.tags.length > 0 && (
+              <div class="tag-list">
+                {post.data.tags.map((tag) => (
+                  <span class="chip">#{tag}</span>
+                ))}
+              </div>
+            )}
+          </article>
+        </li>
+      ))
+    }
+  </ol>
+
+  <div class="card empty-state" id="empty-state" hidden>
+    <p>这一页手账是空的，换个关键词或筛选试试吧。</p>
+  </div>
+</BaseLayout>
+
+<script>
+  const searchInput = document.getElementById('post-search') as HTMLInputElement;
+  const items = [...document.querySelectorAll<HTMLElement>('[data-post]')];
+  const categoryBtns = [...document.querySelectorAll<HTMLButtonElement>('[data-filter-category]')];
+  const tagBtns = [...document.querySelectorAll<HTMLButtonElement>('[data-filter-tag]')];
+  const countEl = document.getElementById('result-count');
+  const emptyEl = document.getElementById('empty-state');
+
+  let activeCategory = '全部';
+  let activeTag = '全部';
+
+  function applyFilters() {
+    const query = searchInput.value.trim().toLowerCase();
+    let visible = 0;
+    for (const item of items) {
+      const matchCategory =
+        activeCategory === '全部' || item.dataset.category === activeCategory;
+      const matchTag =
+        activeTag === '全部' || (item.dataset.tags || '').split(',').includes(activeTag);
+      const matchSearch = !query || (item.dataset.search || '').includes(query);
+      const show = matchCategory && matchTag && matchSearch;
+      item.hidden = !show;
+      if (show) visible += 1;
+    }
+    if (countEl) countEl.textContent = `共 ${visible} 篇文章`;
+    if (emptyEl) emptyEl.hidden = visible !== 0;
+  }
+
+  function setPressed(btns: HTMLButtonElement[], active: HTMLButtonElement) {
+    for (const btn of btns) btn.setAttribute('aria-pressed', String(btn === active));
+  }
+
+  searchInput.addEventListener('input', applyFilters);
+  for (const btn of categoryBtns) {
+    btn.addEventListener('click', () => {
+      activeCategory = btn.dataset.filterCategory || '全部';
+      setPressed(categoryBtns, btn);
+      applyFilters();
+    });
+  }
+  for (const btn of tagBtns) {
+    btn.addEventListener('click', () => {
+      activeTag = btn.dataset.filterTag || '全部';
+      setPressed(tagBtns, btn);
+      applyFilters();
+    });
+  }
+
+  // 支持从首页标签贴纸带参数跳转：/blog/?tag=xxx 或 ?category=xxx、?q=xxx
+  const params = new URLSearchParams(window.location.search);
+  const initialTag = params.get('tag');
+  const initialCategory = params.get('category');
+  const initialQuery = params.get('q');
+  if (initialTag) {
+    const btn = tagBtns.find((b) => b.dataset.filterTag === initialTag);
+    if (btn) {
+      activeTag = initialTag;
+      setPressed(tagBtns, btn);
+    }
+  }
+  if (initialCategory) {
+    const btn = categoryBtns.find((b) => b.dataset.filterCategory === initialCategory);
+    if (btn) {
+      activeCategory = initialCategory;
+      setPressed(categoryBtns, btn);
+    }
+  }
+  if (initialQuery) searchInput.value = initialQuery;
+  applyFilters();
+</script>

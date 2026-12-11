@@ -1,0 +1,67 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site, skills, interests } from '../data/site';
+---
+
+<BaseLayout title="关于" description="关于 Pichint：正在开发小镇建造游戏，也做网站和影像。">
+  <h1 class="page-title">关于我</h1>
+  <p class="page-lede">这一页是自我介绍，内容都可以慢慢补完。</p>
+
+  <div class="about-grid">
+    <aside class="card identity-card" aria-label="身份卡">
+      <div class="avatar" aria-hidden="true">P</div>
+      <h2>{site.author}</h2>
+      <p class="role">{site.identity.role}</p>
+      <ul class="identity-meta">
+        <li><span class="k">状态</span>{site.identity.status}</li>
+        <li><span class="k">座右铭</span>{site.identity.motto}</li>
+        <li><span class="k">坐标</span>{site.identity.location}</li>
+      </ul>
+    </aside>
+
+    <div class="card about-main">
+      <h2>你好，我是 Pichint</h2>
+      <p>
+        我正在开发一款小镇建造游戏，也用 AI 辅助做游戏、网站和影像作品。
+        比起把想法留在脑子里，我更喜欢先把它们做成能打开、能玩、能看的东西，
+        再在迭代里慢慢打磨。
+      </p>
+      <p>
+        这个小站是我的手账：开发日志、作品记录和创作方法都会贴在这里。
+        如果你也是从某个作品找过来的，欢迎去
+        <a href="/works/">作品页</a>逛逛，或者在<a href="/blog/">博客</a>里翻翻最近的记录。
+      </p>
+
+      <h2>技能条</h2>
+      {
+        skills.map((skill) => (
+          <div class="skill">
+            <div class="skill-head">
+              <span>{skill.name}</span>
+              <span class="note">{skill.note}</span>
+            </div>
+            <div
+              class="skill-bar"
+              role="img"
+              aria-label={`${skill.name} 熟练度约 ${skill.level}%`}
+            >
+              <i style={`width:${skill.level}%`} />
+            </div>
+          </div>
+        ))
+      }
+
+      <h2>兴趣贴纸</h2>
+      <div class="tag-list">
+        {interests.map((item) => <span class="chip pink">{item}</span>)}
+      </div>
+
+      <h2>近况</h2>
+      <ul>
+        <li>小镇建造游戏开发中，按待更改清单逐条推进。</li>
+        <li>个人博客刚刚开张，正在把作品和日志搬进来。</li>
+        <li>（这里可以继续补充你的近况）</li>
+      </ul>
+    </div>
+  </div>
+</BaseLayout>

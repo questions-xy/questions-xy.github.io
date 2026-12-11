@@ -1,0 +1,12 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="页面不存在">
+  <div class="card empty-state" style="margin-top:3rem">
+    <p style="font-size:2.4rem;margin:0" aria-hidden="true">✿</p>
+    <h1 class="page-title" style="margin-top:0.5rem">这一页手账是空的</h1>
+    <p>你要找的页面不存在，或者已经被撕掉了。</p>
+    <p><a class="btn primary" href="/">回到首页</a></p>
+  </div>
+</BaseLayout>

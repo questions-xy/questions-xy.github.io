@@ -1,0 +1,99 @@
+---
+import '../styles/global.css';
+import { site } from '../data/site';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const { title, description = site.description } = Astro.props;
+const pageTitle = title ? `${title} · ${site.name}` : site.name;
+const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site) : null;
+
+const nav = [
+  { href: '/', label: '首页' },
+  { href: '/blog/', label: '博客' },
+  { href: '/works/', label: '作品' },
+  { href: '/about/', label: '关于' },
+];
+const currentPath = Astro.url.pathname;
+
+// 确定性生成的花瓣参数，避免每次构建结果不同
+const petals = Array.from({ length: 16 }, (_, i) => ({
+  left: (i * 61) % 100,
+  delay: -((i * 7) % 18),
+  duration: 13 + ((i * 5) % 10),
+  size: 10 + ((i * 3) % 9),
+}));
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    {canonical && <link rel="canonical" href={canonical} />}
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    {canonical && <meta property="og:url" content={canonical} />}
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到主要内容</a>
+
+    <div class="petals" aria-hidden="true">
+      {
+        petals.map((p) => (
+          <span
+            class="petal"
+            style={`left:${p.left}%;width:${p.size}px;height:${p.size}px;animation-delay:${p.delay}s;animation-duration:${p.duration}s`}
+          />
+        ))
+      }
+    </div>
+
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="/">
+          <img src="/favicon.svg" alt="" width="30" height="30" />
+          {site.name}
+        </a>
+        <nav class="site-nav" aria-label="主导航">
+          {
+            nav.map((item) => (
+              <a
+                href={item.href}
+                aria-current={
+                  item.href === '/'
+                    ? currentPath === '/'
+                      ? 'page'
+                      : undefined
+                    : currentPath.startsWith(item.href)
+                      ? 'page'
+                      : undefined
+                }
+              >
+                {item.label}
+              </a>
+            ))
+          }
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="wrap">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>✿ {site.name} · 用 Astro 搭建，托管在 GitHub Pages</p>
+        <p>© {new Date().getFullYear()} {site.author} · 记录游戏、网站与影像的创作过程</p>
+      </div>
+    </footer>
+  </body>
+</html>

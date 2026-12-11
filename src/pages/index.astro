@@ -1,0 +1,171 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PostCard from '../components/PostCard.astro';
+import WorkCard from '../components/WorkCard.astro';
+import { site, works } from '../data/site';
+
+const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+);
+const latestPosts = posts.slice(0, 3);
+const featuredWorks = works.filter((w) => w.featured);
+const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
+
+// Tag Rain 的标签位置（确定性生成）
+const rainTags = allTags.slice(0, 8).map((tag, i) => ({
+  tag,
+  left: 4 + ((i * 13) % 88),
+  delay: -((i * 4) % 16),
+  duration: 16 + ((i * 3) % 9),
+}));
+---
+
+<BaseLayout>
+  <section class="card hero">
+    <div class="tag-rain" aria-hidden="true">
+      {
+        rainTags.map((t) => (
+          <span
+            style={`left:${t.left}%;animation-delay:${t.delay}s;animation-duration:${t.duration}s`}
+          >
+            #{t.tag}
+          </span>
+        ))
+      }
+    </div>
+
+    <div class="hero-grid">
+      <div>
+        <p class="hero-eyebrow">~/pichint/planner — welcome</p>
+        <h1>你好，我是 <span class="accent">Pichint</span><br />欢迎翻开我的手账</h1>
+        <p class="typing-line" aria-label={site.typingPhrases[0]}>
+          <span class="prompt">&gt;</span>
+          <span id="typing-text" data-phrases={JSON.stringify(site.typingPhrases)}>
+            {site.typingPhrases[0]}
+          </span><span class="typing-caret" aria-hidden="true"></span>
+        </p>
+        <div class="hero-actions">
+          <a class="btn primary" href="/blog/">翻开博客</a>
+          <a class="btn ghost" href="/works/">看看作品</a>
+        </div>
+      </div>
+
+      <aside class="card identity-card" aria-label="身份卡">
+        <div class="avatar" aria-hidden="true">P</div>
+        <h2>{site.author}</h2>
+        <p class="role">{site.identity.role}</p>
+        <ul class="identity-meta">
+          <li><span class="k">状态</span>{site.identity.status}</li>
+          <li><span class="k">座右铭</span>{site.identity.motto}</li>
+          <li><span class="k">坐标</span>{site.identity.location}</li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+
+  <div class="sticky-row">
+    <section class="sticky-note" aria-label={site.announcement.title}>
+      <h2>📌 {site.announcement.title}</h2>
+      <p>{site.announcement.body}</p>
+    </section>
+    <section class="card clock-card" aria-label="当前日期与时间">
+      <p class="date" id="today-date">正在读取日期…</p>
+      <p class="time" id="today-time">--:--:--</p>
+      <p class="hint">你所在时区的本地时间</p>
+    </section>
+  </div>
+
+  <section class="section" aria-labelledby="latest-posts">
+    <div class="section-head">
+      <h2 id="latest-posts">最新手账</h2>
+      <a class="more" href="/blog/">全部文章 →</a>
+    </div>
+    <div class="post-grid">
+      {latestPosts.map((post) => <PostCard post={post} />)}
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="featured-works">
+    <div class="section-head">
+      <h2 id="featured-works">精选作品</h2>
+      <a class="more" href="/works/">全部作品 →</a>
+    </div>
+    <div class="work-grid">
+      {featuredWorks.map((work) => <WorkCard work={work} />)}
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="all-tags">
+    <div class="section-head">
+      <h2 id="all-tags">标签贴纸</h2>
+    </div>
+    <div class="tag-list">
+      {
+        allTags.map((tag) => (
+          <a class="chip" href={`/blog/?tag=${encodeURIComponent(tag)}`}>
+            #{tag}
+          </a>
+        ))
+      }
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  // 终端打字副标题（尊重 prefers-reduced-motion）
+  const typingEl = document.getElementById('typing-text');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (typingEl && !reduced) {
+    const phrases: string[] = JSON.parse(typingEl.dataset.phrases || '[]');
+    if (phrases.length > 1) {
+      let phraseIndex = 0;
+      let charIndex = phrases[0].length;
+      let deleting = true;
+      const tick = () => {
+        const phrase = phrases[phraseIndex];
+        if (deleting) {
+          charIndex -= 1;
+          typingEl.textContent = phrase.slice(0, charIndex);
+          if (charIndex === 0) {
+            deleting = false;
+            phraseIndex = (phraseIndex + 1) % phrases.length;
+            setTimeout(tick, 350);
+            return;
+          }
+          setTimeout(tick, 40);
+        } else {
+          charIndex += 1;
+          typingEl.textContent = phrases[phraseIndex].slice(0, charIndex);
+          if (charIndex === phrases[phraseIndex].length) {
+            deleting = true;
+            setTimeout(tick, 2600);
+            return;
+          }
+          setTimeout(tick, 95);
+        }
+      };
+      setTimeout(tick, 2600);
+    }
+  }
+
+  // 日期 / 时间
+  const dateEl = document.getElementById('today-date');
+  const timeEl = document.getElementById('today-time');
+  const updateClock = () => {
+    const now = new Date();
+    if (dateEl) {
+      dateEl.textContent = now.toLocaleDateString('zh-CN', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        weekday: 'long',
+      });
+    }
+    if (timeEl) {
+      timeEl.textContent = now.toLocaleTimeString('zh-CN', { hour12: false });
+    }
+  };
+  updateClock();
+  setInterval(updateClock, 1000);
+</script>
