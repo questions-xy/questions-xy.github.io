@@ -16,6 +16,12 @@
     'body.editing [data-edit-site-image],body.editing [data-edit-work-image]{outline:3px dashed #7ec3e8;outline-offset:3px;cursor:pointer}' +
     'body.editing [data-edit-md]{outline:2px dashed #7ec3e8;outline-offset:6px;cursor:pointer}' +
     'body.editing [data-edit-md]:hover{background:rgba(126,195,232,.06)}' +
+    '.add-card{display:none}' +
+    'body.editing .add-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:220px;border:2px dashed #f49ac1;border-radius:20px;background:rgba(244,154,193,.07);color:#e56b9f;font-weight:900;font-size:1.1rem;cursor:pointer;font-family:inherit}' +
+    'body.editing .add-card:hover{background:rgba(244,154,193,.15)}' +
+    '.add-card .plus{font-size:2.4rem;line-height:1}' +
+    '.add-tag{display:none}' +
+    'body.editing .add-tag{display:inline-flex;align-items:center;border:2px dashed #f49ac1;color:#e56b9f;background:rgba(244,154,193,.07);border-radius:999px;padding:2px 12px;font-weight:700;cursor:pointer;font-family:inherit}' +
     '#md-modal{position:fixed;inset:0;z-index:10000;background:rgba(61,74,99,.45);display:flex;align-items:center;justify-content:center;padding:18px}' +
     '#md-box{background:#fdfaf4;border-radius:20px;max-width:1100px;width:100%;max-height:92vh;overflow:auto;padding:22px;font-family:"Noto Sans SC",sans-serif;color:#3d4a63}' +
     '#md-box textarea{width:100%;min-height:320px;font-family:ui-monospace,Consolas,monospace;font-size:.95rem;line-height:1.7;padding:12px;border:1px solid #e8dfd2;border-radius:12px;background:#fffdf8}' +
@@ -166,6 +172,80 @@
     }).catch(function (err) { hint.textContent = '保存失败：' + err.message; })
       .finally(function () { saveBtn.disabled = false; });
   };
+
+
+  // 新增按钮：融入各板块网格/标签行，仅编辑状态显示
+  function addCard(grid, label, onclick) {
+    if (!grid) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'add-card';
+    b.innerHTML = '<span class="plus">＋</span><span>' + label + '</span>';
+    b.onclick = onclick;
+    grid.appendChild(b);
+  }
+  function createWork() {
+    var title = prompt('新作品标题', '');
+    if (!title || !title.trim()) return;
+    var slug = 'work-' + Date.now();
+    var content = '---\ntitle: ' + JSON.stringify(title.trim()) + '\ncategory: "游戏"\ncategories: ["游戏"]\nstatus: "开发中"\ncover: ""\ncoverAlt: ""\ndescription: "一句话介绍这个作品"\nyear: "' + new Date().getFullYear() + '"\ntags: []\naccent: "pink"\nfeatured: true\norder: 99\n---\n\n## 这是什么\n\n在这里写详情，可以放图片和视频。\n';
+    hint.textContent = '创建中……';
+    putFile('src/content/works/' + slug + '.md', b64encode(content), 'add work (inline): ' + title.trim())
+      .then(function () { hint.textContent = '作品已新增，约 1–2 分钟后刷新就能看到，再点它编辑详情'; })
+      .catch(function (err) { hint.textContent = '新增失败：' + err.message; });
+  }
+  function createPost() {
+    var title = prompt('新手账标题', '');
+    if (!title || !title.trim()) return;
+    var slug = 'post-' + Date.now();
+    var today = new Date().toISOString().slice(0, 10);
+    var content = '---\ntitle: ' + JSON.stringify(title.trim()) + '\ndescription: "一句话摘要"\npubDate: ' + today + '\ntags: []\ncategory: "随记"\n---\n\n正文写在这里，支持 Markdown、图片和视频。\n';
+    hint.textContent = '创建中……';
+    putFile('src/content/blog/' + slug + '.md', b64encode(content), 'add post (inline): ' + title.trim())
+      .then(function () { hint.textContent = '手账已新增，约 1–2 分钟后刷新就能看到，再点它编辑正文'; })
+      .catch(function (err) { hint.textContent = '新增失败：' + err.message; });
+  }
+  document.querySelectorAll('.work-grid').forEach(function (g) { addCard(g, '新增作品', createWork); });
+  document.querySelectorAll('.post-grid').forEach(function (g) { addCard(g, '新增手账', createPost); });
+
+  function addTagButton(container, kind, key) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'add-tag'; b.textContent = '＋ 标签';
+    b.onclick = function () {
+      var tag = prompt('新标签名字', '');
+      if (!tag || !tag.trim()) return;
+      tag = tag.trim().replace(/^#/, '');
+      var chip = document.createElement('span');
+      chip.className = 'chip pink'; chip.textContent = '#' + tag;
+      container.insertBefore(chip, b);
+      hint.textContent = '保存中……';
+      var job;
+      if (kind === 'site') {
+        job = getFile('src/data/site.json').then(function (f) {
+          var data = JSON.parse(b64decode(f.content));
+          data[key] = data[key] || [];
+          if (!data[key].includes(tag)) data[key].push(tag);
+          return putFile('src/data/site.json', b64encode(JSON.stringify(data, null, 2) + '\n'), 'add tag (inline)', f.sha);
+        });
+      } else {
+        var path = (kind === 'work' ? 'src/content/works/' : 'src/content/blog/') + key + '.md';
+        job = getFile(path).then(function (f) {
+          var text = b64decode(f.content);
+          var m = text.match(/^tags: \[(.*)\]$/m);
+          var tags = m && m[1].trim() ? m[1].split(',').map(function (x) { return x.trim().replace(/^"|"$/g, ''); }) : [];
+          if (!tags.includes(tag)) tags.push(tag);
+          var line = 'tags: [' + tags.map(function (t) { return JSON.stringify(t); }).join(', ') + ']';
+          text = m ? text.replace(/^tags: .*$/m, line) : text.replace(/^---\n/, '---\n' + line + '\n');
+          return putFile(path, b64encode(text), 'add tag (inline)', f.sha);
+        });
+      }
+      job.then(function () { hint.textContent = '标签已新增，约 1–2 分钟后刷新生效'; })
+        .catch(function (err) { hint.textContent = '新增标签失败：' + err.message; });
+    };
+    container.appendChild(b);
+  }
+  document.querySelectorAll('[data-add-tags-site]').forEach(function (c) { addTagButton(c, 'site', c.dataset.addTagsSite); });
+  document.querySelectorAll('[data-add-tags-work]').forEach(function (c) { addTagButton(c, 'work', c.dataset.addTagsWork); });
+  document.querySelectorAll('[data-add-tags-post]').forEach(function (c) { addTagButton(c, 'post', c.dataset.addTagsPost); });
 
   // Markdown 正文编辑弹窗
   function loadMarked() {

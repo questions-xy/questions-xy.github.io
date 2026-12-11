@@ -28,7 +28,7 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
 
 <p class="hero-intro" data-edit-site="heroIntro">{site.heroIntro}</p>
 
-      <div class="hero-tags">
+      <div class="hero-tags" data-add-tags-site="heroTags">
         {site.heroTags.map((t, i) => <span class={`chip ${['pink','blue','mint'][i % 3]}`}>{t}</span>)}
       </div>
 
@@ -125,7 +125,7 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
           <li><span class="k">座右铭</span><span data-edit-site="identity.motto">{site.identity.motto}</span></li>
           <li><span class="k">坐标</span><span data-edit-site="identity.location">{site.identity.location}</span></li>
         </ul>
-        <div class="tag-list">
+        <div class="tag-list" data-add-tags-site="interests">
           {interests.map((item) => <span class="chip pink">{item}</span>)}
         </div>
       </div>
@@ -150,7 +150,7 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
           ))
         }
         <h3 style="margin-top:1.6rem">标签贴纸</h3>
-        <div class="tag-list">
+        <div class="tag-list" data-add-tags-site="interests">
           {
             allTags.map((tag) => (
               <a class="chip" href={`/blog/?tag=${encodeURIComponent(tag)}`}>

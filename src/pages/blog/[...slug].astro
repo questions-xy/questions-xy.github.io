@@ -41,7 +41,7 @@ const formatDate = (d: Date) =>
     <h1 data-edit-post={`${post.id}:title`}>{post.data.title}</h1>
     {
       post.data.tags.length > 0 && (
-        <div class="tag-list">
+        <div class="tag-list" data-add-tags-post={post.id}>
           {post.data.tags.map((tag) => (
             <a class="chip" href={`/blog/?tag=${encodeURIComponent(tag)}`}>
               #{tag}

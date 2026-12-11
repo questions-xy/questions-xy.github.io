@@ -25,7 +25,7 @@ const statusTone: Record<string, string> = {
       <span class={`status-chip ${statusTone[d.status] ?? 'pink'}`} data-edit-work={`${work.id}:status`}>{d.status}</span>
       <h1 class="page-title" data-edit-work={`${work.id}:title`}>{d.title}</h1>
       <p class="page-lede" data-edit-work={`${work.id}:description`}>{d.description}</p>
-      <div class="tag-list">
+      <div class="tag-list" data-add-tags-work={work.id}>
         {d.tags.map((tag) => <span class="chip">#{tag}</span>)}
       </div>
       {

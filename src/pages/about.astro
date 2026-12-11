@@ -43,7 +43,7 @@ const { Content } = about ? await render(about) : { Content: null };
         ))
       }
       <h2>兴趣贴纸</h2>
-      <div class="tag-list">
+      <div class="tag-list" data-add-tags-site="interests">
         {interests.map((item) => <span class="chip pink">{item}</span>)}
       </div>
     </div>

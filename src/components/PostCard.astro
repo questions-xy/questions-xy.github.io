@@ -22,7 +22,7 @@ const dateText = post.data.pubDate.toLocaleDateString('zh-CN', {
   <p data-edit-post={`${post.id}:description`}>{post.data.description}</p>
   {
     post.data.tags.length > 0 && (
-      <div class="tag-list">
+      <div class="tag-list" data-add-tags-post={post.id}>
         {post.data.tags.map((tag) => (
           <a class="chip" href={`/blog/?tag=${encodeURIComponent(tag)}`}>
             #{tag}

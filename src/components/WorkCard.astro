@@ -35,7 +35,7 @@ const statusTone: Record<string, string> = {
         {work.link2 && <a class="work-link ghost" href={work.link2}>{work.link2Label ?? '制作说明'}</a>}
       </div>
     )}
-    <div class="tag-list">
+    <div class="tag-list" data-add-tags-work={work.slug}>
       {work.tags.map((tag) => <span class="chip">#{tag}</span>)}
     </div>
   </div>
