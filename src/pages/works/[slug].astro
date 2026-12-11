@@ -22,9 +22,9 @@ const statusTone: Record<string, string> = {
   <article>
     <p><a href="/works/" style="color:var(--pink-deep);font-weight:700;text-decoration:none">← 回到作品集</a></p>
     <section class="page-hero">
-      <span class={`status-chip ${statusTone[d.status] ?? 'pink'}`}>{d.status}</span>
-      <h1 class="page-title">{d.title}</h1>
-      <p class="page-lede">{d.description}</p>
+      <span class={`status-chip ${statusTone[d.status] ?? 'pink'}`} data-edit-work={`${work.id}:status`}>{d.status}</span>
+      <h1 class="page-title" data-edit-work={`${work.id}:title`}>{d.title}</h1>
+      <p class="page-lede" data-edit-work={`${work.id}:description`}>{d.description}</p>
       <div class="tag-list">
         {d.tags.map((tag) => <span class="chip">#{tag}</span>)}
       </div>
@@ -37,8 +37,8 @@ const statusTone: Record<string, string> = {
         )
       }
     </section>
-    {d.cover && <img src={d.cover} alt={d.coverAlt} style="width:100%;border-radius:20px;margin:10px 0 24px" />}
-    <div class="card prose" style="padding:28px">
+    {d.cover && <img src={d.cover} alt={d.coverAlt} style="width:100%;border-radius:20px;margin:10px 0 24px" data-edit-work-image={work.id} />}
+    <div class="card prose" style="padding:28px" data-edit-md={`src/content/works/${work.id}.md`}>
       <Content />
     </div>
   </article>

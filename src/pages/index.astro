@@ -16,8 +16,8 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
 <BaseLayout>
   <section class="hero" aria-label="欢迎">
     <div class="hero-content">
-      <p class="hero-script">{site.welcome} <span class="flower">✿</span></p>
-      <h1>你好，我是 <span class="hl">{site.heroName}</span></h1>
+      <p class="hero-script"><span data-edit-site="welcome">{site.welcome}</span> <span class="flower">✿</span></p>
+      <h1>你好，我是 <span class="hl" data-edit-site="heroName">{site.heroName}</span></h1>
 
       <p class="terminal" aria-label={site.typingPhrases[0]}>
         <span class="prompt" aria-hidden="true">&gt;_</span>
@@ -26,7 +26,7 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
         </span><span class="typing-caret" aria-hidden="true"></span>
       </p>
 
-<p class="hero-intro">{site.heroIntro}</p>
+<p class="hero-intro" data-edit-site="heroIntro">{site.heroIntro}</p>
 
       <div class="hero-tags">
         {site.heroTags.map((t, i) => <span class={`chip ${['pink','blue','mint'][i % 3]}`}>{t}</span>)}
@@ -41,7 +41,7 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
     <div class="hero-media">
       <img
         class="hero-art"
-        src={site.heroImage}
+        src={site.heroImage} data-edit-site-image="heroImage"
         alt="水彩插画：洒满阳光的窗边书桌，樱花枝探进窗来，桌上有摊开的手账和一杯茶"
         width="1920"
         height="1280"
@@ -50,8 +50,8 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
     </div>
 
     <aside class="sticky-note" aria-label={site.announcement.title}>
-      <h2>{site.announcement.title}</h2>
-      <p>{site.announcement.body}</p>
+      <h2 data-edit-site="announcement.title">{site.announcement.title}</h2>
+      <p data-edit-site="announcement.body">{site.announcement.body}</p>
       <button type="button" class="capsule-btn" id="capsule-open">打开今日胶囊</button>
     </aside>
   </section>
@@ -68,7 +68,7 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
   <section class="section" aria-labelledby="featured-works">
     <div class="section-head">
       <h2 id="featured-works">作品集 <span class="en">works</span></h2>
-      <p class="sec-sub">{site.worksIntro}</p>
+      <p class="sec-sub" data-edit-site="worksIntro">{site.worksIntro}</p>
     </div>
     <div class="filter-row" role="group" aria-label="按类别筛选作品">
       {
@@ -93,7 +93,7 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
     <div class="section-head section-head-row">
       <div>
         <h2 id="latest-posts">手账记录 <span class="en">journal</span></h2>
-        <p class="sec-sub">{site.journalIntro}</p>
+        <p class="sec-sub" data-edit-site="journalIntro">{site.journalIntro}</p>
       </div>
       <a class="more" href="/blog/">全部文章 →</a>
     </div>
@@ -106,7 +106,7 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
     <div class="section-head section-head-row">
       <div>
         <h2 id="about-strip">关于 <span class="en">about</span></h2>
-        <p class="sec-sub">{site.aboutIntro}</p>
+        <p class="sec-sub" data-edit-site="aboutIntro">{site.aboutIntro}</p>
       </div>
       <a class="more" href="/about/">完整介绍 →</a>
     </div>
@@ -114,16 +114,16 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
     <div class="home-duo">
       <div class="card panel tape blue">
         <div class="identity-strip">
-          {site.avatar ? <img class="avatar" src={site.avatar} alt="" style="object-fit:cover" /> : <div class="avatar" aria-hidden="true">{site.author.slice(0,1)}</div>}
+          {site.avatar ? <img class="avatar" src={site.avatar} alt="" style="object-fit:cover" data-edit-site-image="avatar" /> : <div class="avatar" aria-hidden="true" data-edit-site-image="avatar">{site.author.slice(0,1)}</div>}
           <div>
-            <div class="who">{site.author}</div>
-            <div class="role">{site.identity.role}</div>
+            <div class="who" data-edit-site="author">{site.author}</div>
+            <div class="role" data-edit-site="identity.role">{site.identity.role}</div>
           </div>
         </div>
         <ul class="identity-meta">
-          <li><span class="k">状态</span>{site.identity.status}</li>
-          <li><span class="k">座右铭</span>{site.identity.motto}</li>
-          <li><span class="k">坐标</span>{site.identity.location}</li>
+          <li><span class="k">状态</span><span data-edit-site="identity.status">{site.identity.status}</span></li>
+          <li><span class="k">座右铭</span><span data-edit-site="identity.motto">{site.identity.motto}</span></li>
+          <li><span class="k">坐标</span><span data-edit-site="identity.location">{site.identity.location}</span></li>
         </ul>
         <div class="tag-list">
           {interests.map((item) => <span class="chip pink">{item}</span>)}

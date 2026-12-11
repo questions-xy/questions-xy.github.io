@@ -16,18 +16,18 @@ const { Content } = about ? await render(about) : { Content: null };
 
   <div class="about-grid">
     <aside class="card identity-card tape" aria-label="身份卡">
-      {site.avatar ? <img class="avatar" src={site.avatar} alt="" style="object-fit:cover" /> : <div class="avatar" aria-hidden="true">{site.author.slice(0, 1)}</div>}
-      <h2>{site.author}</h2>
-      <p class="role">{site.identity.role}</p>
+      {site.avatar ? <img class="avatar" src={site.avatar} alt="" style="object-fit:cover" data-edit-site-image="avatar" /> : <div class="avatar" aria-hidden="true" data-edit-site-image="avatar">{site.author.slice(0, 1)}</div>}
+      <h2 data-edit-site="author">{site.author}</h2>
+      <p class="role" data-edit-site="identity.role">{site.identity.role}</p>
       <ul class="identity-meta">
-        <li><span class="k">状态</span>{site.identity.status}</li>
-        <li><span class="k">座右铭</span>{site.identity.motto}</li>
-        <li><span class="k">坐标</span>{site.identity.location}</li>
+        <li><span class="k">状态</span><span data-edit-site="identity.status">{site.identity.status}</span></li>
+        <li><span class="k">座右铭</span><span data-edit-site="identity.motto">{site.identity.motto}</span></li>
+        <li><span class="k">坐标</span><span data-edit-site="identity.location">{site.identity.location}</span></li>
       </ul>
     </aside>
 
     <div class="card about-main tape mint">
-      <div class="prose">{Content && <Content />}</div>
+      <div class="prose" data-edit-md="src/content/pages/about.md">{Content && <Content />}</div>
       <h2>技能条</h2>
       {
         skills.map((skill) => (

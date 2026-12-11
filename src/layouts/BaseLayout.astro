@@ -69,8 +69,8 @@ const petals = Array.from({ length: 18 }, (_, i) => ({
     <header class="site-header wrap">
       <div class="nav-pill">
         <a class="brand" href="/" aria-label="回到首页">
-          {site.avatar ? <img class="brand-logo" src={site.avatar} alt="" style="object-fit:cover" /> : <span class="brand-logo" aria-hidden="true">{site.author.slice(0,1)}</span>}
-          <span class="brand-name">{site.shortName}</span>
+          {site.avatar ? <img class="brand-logo" src={site.avatar} alt="" style="object-fit:cover" data-edit-site-image="avatar" /> : <span class="brand-logo" aria-hidden="true" data-edit-site-image="avatar">{site.author.slice(0,1)}</span>}
+          <span class="brand-name" data-edit-site="shortName">{site.shortName}</span>
           <span class="brand-script">my planner</span>
         </a>
         <nav class="site-nav" aria-label="主导航">
@@ -117,5 +117,6 @@ const petals = Array.from({ length: 18 }, (_, i) => ({
       updateBadge();
       setInterval(updateBadge, 20000);
     </script>
+  <script src="/edit-mode.js" defer></script>
   </body>
 </html>

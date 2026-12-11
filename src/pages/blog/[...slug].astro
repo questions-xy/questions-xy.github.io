@@ -50,7 +50,7 @@ const formatDate = (d: Date) =>
         </div>
       )
     }
-    <div class="prose">
+    <div class="prose" data-edit-md={`src/content/blog/${post.id}.md`}>
       <Content />
     </div>
   </article>

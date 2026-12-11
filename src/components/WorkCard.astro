@@ -21,13 +21,13 @@ const statusTone: Record<string, string> = {
   data-categories={work.categories.join(',')}
 >
   <a class="work-cover" href={`/works/${work.slug}/`}>
-    <img src={work.cover} alt={work.coverAlt} width="1280" height="853" loading="lazy" />
+    <img src={work.cover} alt={work.coverAlt} width="1280" height="853" loading="lazy" data-edit-work-image={work.slug} />
   </a>
   <div class="work-body">
-    <span class={`status-chip ${statusTone[work.status] ?? 'pink'}`}>{work.status}</span>
-    <h3><a href={`/works/${work.slug}/`} style="color:inherit;text-decoration:none">{work.title}</a></h3>
-    <p>{work.description}</p>
-    {work.note && <p class="note">{work.note}</p>}
+    <span class={`status-chip ${statusTone[work.status] ?? 'pink'}`} data-edit-work={`${work.slug}:status`}>{work.status}</span>
+    <h3 data-edit-work={`${work.slug}:title`}><a href={`/works/${work.slug}/`} style="color:inherit;text-decoration:none">{work.title}</a></h3>
+    <p data-edit-work={`${work.slug}:description`}>{work.description}</p>
+    {work.note && <p class="note" data-edit-work={`${work.slug}:note`}>{work.note}</p>}
     <p><a href={`/works/${work.slug}/`} style="color:var(--pink-deep);font-weight:700;text-decoration:none">查看详情 →</a></p>
     {(work.link || work.link2) && (
       <div class="work-links">

@@ -1,0 +1,217 @@
+// 所见即所得编辑模式：只有浏览器里存有密钥的站长能看到开关并保存。
+(function () {
+  var token = localStorage.getItem('pichhome_token');
+  if (!token) return;
+  var API = 'https://api.github.com/repos/questions-xy/questions-xy.github.io';
+  var editing = false;
+  var dirtySite = {}, dirtyWorks = {}; // slug -> {field:value}
+
+  var style = document.createElement('style');
+  style.textContent =
+    '#edit-bar{position:fixed;right:18px;bottom:18px;z-index:9999;display:flex;gap:8px;align-items:center;background:#fff;border:1px solid #e8dfd2;border-radius:999px;padding:8px 10px;box-shadow:0 10px 30px rgba(61,74,99,.18);font-family:"Noto Sans SC",sans-serif}' +
+    '#edit-bar button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:8px 16px;cursor:pointer;background:#f49ac1;color:#fff}' +
+    '#edit-bar button.ghost{background:#fff;color:#3d4a63;border:1px solid #e8dfd2}' +
+    '#edit-bar .hint{font-size:.85rem;color:#7a8699;padding:0 4px}' +
+    'body.editing [data-edit-site],body.editing [data-edit-work]{outline:2px dashed #f49ac1;outline-offset:3px;border-radius:6px;cursor:text;min-width:20px}' +
+    'body.editing [data-edit-site-image],body.editing [data-edit-work-image]{outline:3px dashed #7ec3e8;outline-offset:3px;cursor:pointer}' +
+    'body.editing [data-edit-md]{outline:2px dashed #7ec3e8;outline-offset:6px;cursor:pointer}' +
+    'body.editing [data-edit-md]:hover{background:rgba(126,195,232,.06)}' +
+    '#md-modal{position:fixed;inset:0;z-index:10000;background:rgba(61,74,99,.45);display:flex;align-items:center;justify-content:center;padding:18px}' +
+    '#md-box{background:#fdfaf4;border-radius:20px;max-width:1100px;width:100%;max-height:92vh;overflow:auto;padding:22px;font-family:"Noto Sans SC",sans-serif;color:#3d4a63}' +
+    '#md-box textarea{width:100%;min-height:320px;font-family:ui-monospace,Consolas,monospace;font-size:.95rem;line-height:1.7;padding:12px;border:1px solid #e8dfd2;border-radius:12px;background:#fffdf8}' +
+    '#md-box .row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}' +
+    '#md-box button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:9px 18px;cursor:pointer;background:#f49ac1;color:#fff}' +
+    '#md-box button.ghost{background:#fff;color:#3d4a63;border:1px solid #e8dfd2}' +
+    '#md-preview{border:1px dashed #e8dfd2;border-radius:14px;padding:16px 20px;background:#fffdf8;line-height:1.8}' +
+    '#md-preview img,#md-preview video{max-width:100%;border-radius:12px}';
+  document.head.appendChild(style);
+
+  var bar = document.createElement('div');
+  bar.id = 'edit-bar';
+  bar.innerHTML = '<span class="hint" id="edit-hint"></span><button class="ghost" id="edit-toggle">✏️ 编辑此页</button><button id="edit-save" style="display:none">保存修改</button>';
+  document.body.appendChild(bar);
+  var toggle = bar.querySelector('#edit-toggle'), saveBtn = bar.querySelector('#edit-save'), hint = bar.querySelector('#edit-hint');
+
+  function b64encode(str) { return btoa(String.fromCharCode.apply(null, new TextEncoder().encode(str))); }
+  function b64decode(b) { var bin = atob(b.replace(/\n/g, '')); return new TextDecoder().decode(Uint8Array.from(bin, function (c) { return c.charCodeAt(0); })); }
+  function gh(path, opts) {
+    opts = opts || {};
+    return fetch(API + path, Object.assign({}, opts, {
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }
+    })).then(function (r) {
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error('GitHub ' + r.status + ' ' + (j.message || '')); });
+      return r.status === 204 ? null : r.json();
+    });
+  }
+  function getFile(p) { return gh('/contents/' + p + '?ref=main'); }
+  function putFile(p, content, msg, sha) {
+    var body = { message: msg, content: content, branch: 'main' };
+    if (sha) body.sha = sha;
+    return gh('/contents/' + p, { method: 'PUT', body: JSON.stringify(body) });
+  }
+  function uploadImage(file) {
+    var ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
+    var name = 'img-' + Date.now() + '.' + ext;
+    return file.arrayBuffer().then(function (buf) {
+      var bytes = new Uint8Array(buf), bin = '';
+      for (var i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      return putFile('public/images/' + name, btoa(bin), 'upload: ' + name).then(function () { return '/images/' + name; });
+    });
+  }
+  function pickImage(cb) {
+    var input = document.createElement('input');
+    input.type = 'file'; input.accept = 'image/*';
+    input.onchange = function () { if (input.files[0]) cb(input.files[0]); };
+    input.click();
+  }
+
+  function setEditing(on) {
+    editing = on;
+    document.body.classList.toggle('editing', on);
+    toggle.textContent = on ? '退出编辑' : '✏️ 编辑此页';
+    saveBtn.style.display = on ? '' : 'none';
+    hint.textContent = on ? '点文字直接改 · 点图片换图 · 点正文区域改 Markdown' : '';
+    document.querySelectorAll('[data-edit-site],[data-edit-work]').forEach(function (el) {
+      el.contentEditable = on ? 'true' : 'false';
+      el.spellcheck = false;
+    });
+  }
+  toggle.onclick = function () { setEditing(!editing); };
+
+  document.addEventListener('input', function (e) {
+    var el = e.target;
+    if (!editing) return;
+    if (el.dataset && el.dataset.editSite) dirtySite[el.dataset.editSite] = el.innerText.trim();
+    if (el.dataset && el.dataset.editWork) {
+      var parts = el.dataset.editWork.split(':');
+      dirtyWorks[parts[0]] = dirtyWorks[parts[0]] || {};
+      dirtyWorks[parts[0]][parts[1]] = el.innerText.trim();
+    }
+  });
+  document.addEventListener('click', function (e) {
+    if (!editing) return;
+    var imgSite = e.target.closest('[data-edit-site-image]');
+    var imgWork = e.target.closest('[data-edit-work-image]');
+    var md = e.target.closest('[data-edit-md]');
+    if (imgSite || imgWork) {
+      e.preventDefault(); e.stopPropagation();
+      pickImage(function (file) {
+        hint.textContent = '图片上传中……';
+        uploadImage(file).then(function (url) {
+          var el = imgSite || imgWork;
+          if (el.tagName === 'IMG') el.src = URL.createObjectURL(file);
+          if (imgSite) dirtySite[imgSite.dataset.editSiteImage] = url;
+          if (imgWork) {
+            var slug = imgWork.dataset.editWorkImage;
+            dirtyWorks[slug] = dirtyWorks[slug] || {};
+            dirtyWorks[slug].cover = url;
+          }
+          hint.textContent = '图片已上传，点「保存修改」生效';
+        }).catch(function (err) { hint.textContent = '上传失败：' + err.message; });
+      });
+      return;
+    }
+    if (md && !e.target.closest('a')) { e.preventDefault(); openMdEditor(md.dataset.editMd); }
+    if (e.target.closest('[data-edit-work] a')) e.preventDefault();
+  }, true);
+
+  function setPath(obj, path, value) {
+    var parts = path.split('.'), cur = obj;
+    for (var i = 0; i < parts.length - 1; i++) cur = cur[parts[i]] = cur[parts[i]] || {};
+    cur[parts[parts.length - 1]] = value;
+  }
+  saveBtn.onclick = function () {
+    var jobs = [];
+    if (Object.keys(dirtySite).length) {
+      jobs.push(getFile('src/data/site.json').then(function (f) {
+        var data = JSON.parse(b64decode(f.content));
+        Object.keys(dirtySite).forEach(function (k) { setPath(data, k, dirtySite[k]); });
+        return putFile('src/data/site.json', b64encode(JSON.stringify(data, null, 2) + '\n'), 'edit site (inline)', f.sha);
+      }));
+    }
+    Object.keys(dirtyWorks).forEach(function (slug) {
+      var fields = dirtyWorks[slug], path = 'src/content/works/' + slug + '.md';
+      jobs.push(getFile(path).then(function (f) {
+        var text = b64decode(f.content);
+        Object.keys(fields).forEach(function (field) {
+          var re = new RegExp('^' + field + ':.*$', 'm');
+          var line = field + ': ' + JSON.stringify(fields[field]);
+          text = re.test(text) ? text.replace(re, line) : text.replace(/^---\n/, '---\n' + line + '\n');
+        });
+        return putFile(path, b64encode(text), 'edit work (inline): ' + slug, f.sha);
+      }));
+    });
+    if (!jobs.length) { hint.textContent = '还没有改动'; return; }
+    saveBtn.disabled = true; hint.textContent = '保存中……';
+    Promise.all(jobs).then(function () {
+      dirtySite = {}; dirtyWorks = {};
+      hint.textContent = '已保存，约 1–2 分钟后刷新生效';
+    }).catch(function (err) { hint.textContent = '保存失败：' + err.message; })
+      .finally(function () { saveBtn.disabled = false; });
+  };
+
+  // Markdown 正文编辑弹窗
+  function loadMarked() {
+    if (window.marked) return Promise.resolve();
+    return new Promise(function (res) {
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/marked@12/marked.min.js';
+      s.onload = res; s.onerror = res;
+      document.head.appendChild(s);
+    });
+  }
+  function openMdEditor(path) {
+    Promise.all([getFile(path), loadMarked()]).then(function (r) {
+      var f = r[0], text = b64decode(f.content);
+      var m = text.match(/^---\n[\s\S]*?\n---\n?/);
+      var fm = m ? m[0] : '', body = text.slice(fm.length).replace(/^\n+/, '');
+      var modal = document.createElement('div');
+      modal.id = 'md-modal';
+      modal.innerHTML = '<div id="md-box"><b>编辑正文（Markdown）</b>' +
+        '<div class="row"><button class="ghost" id="md-img">插入图片</button><button class="ghost" id="md-video">插入视频</button></div>' +
+        '<textarea id="md-text"></textarea><p><b>预览</b></p><div id="md-preview"></div>' +
+        '<div class="row"><button id="md-save">保存正文</button><button class="ghost" id="md-cancel">取消</button><span id="md-msg"></span></div></div>';
+      document.body.appendChild(modal);
+      var ta = modal.querySelector('#md-text'), prev = modal.querySelector('#md-preview'), msgEl = modal.querySelector('#md-msg');
+      ta.value = body;
+      function render() { prev.innerHTML = window.marked ? marked.parse(ta.value) : ta.value; }
+      ta.addEventListener('input', render); render();
+      modal.querySelector('#md-cancel').onclick = function () { modal.remove(); };
+      modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
+      modal.querySelector('#md-img').onclick = function () {
+        pickImage(function (file) {
+          msgEl.textContent = '上传中……';
+          uploadImage(file).then(function (url) {
+            ta.value = ta.value.slice(0, ta.selectionStart) + '\n![](' + url + ')\n' + ta.value.slice(ta.selectionStart);
+            render(); msgEl.textContent = '图片已插入';
+          }).catch(function (err) { msgEl.textContent = '上传失败：' + err.message; });
+        });
+      };
+      modal.querySelector('#md-video').onclick = function () {
+        var url = prompt('粘贴视频网址插入；留空则上传视频文件（50MB 内）', '');
+        if (url) { ta.value += '\n<video controls src="' + url.trim() + '"></video>\n'; render(); return; }
+        if (url !== '') return;
+        var input = document.createElement('input');
+        input.type = 'file'; input.accept = 'video/*';
+        input.onchange = function () {
+          var file = input.files[0]; if (!file) return;
+          if (file.size > 50 * 1024 * 1024) { msgEl.textContent = '视频超过 50MB，请压缩或用网址插入'; return; }
+          msgEl.textContent = '视频上传中……';
+          uploadImage(file).then(function (u) {
+            ta.value += '\n<video controls src="' + u + '"></video>\n'; render(); msgEl.textContent = '视频已插入';
+          }).catch(function (err) { msgEl.textContent = '上传失败：' + err.message; });
+        };
+        input.click();
+      };
+      modal.querySelector('#md-save').onclick = function () {
+        msgEl.textContent = '保存中……';
+        getFile(path).then(function (fresh) {
+          return putFile(path, b64encode(fm + '\n' + ta.value.trim() + '\n'), 'edit body (inline): ' + path, fresh.sha);
+        }).then(function () {
+          modal.remove();
+          hint.textContent = '正文已保存，约 1–2 分钟后刷新生效';
+        }).catch(function (err) { msgEl.textContent = '保存失败：' + err.message; });
+      };
+    }).catch(function (err) { hint.textContent = '打开失败：' + err.message; });
+  }
+})();
