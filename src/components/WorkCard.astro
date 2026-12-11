@@ -6,11 +6,11 @@ interface Props {
 }
 
 const { work } = Astro.props;
-const icons: Record<Work['accent'], string> = {
-  pink: '✎',
-  blue: '♪',
-  mint: '⌂',
-  peach: '❀',
+const statusTone: Record<string, string> = {
+  开发中: 'yellow',
+  可玩: 'green',
+  已完成: 'green',
+  学习作品: 'blue',
 };
 ---
 
@@ -18,17 +18,13 @@ const icons: Record<Work['accent'], string> = {
   class="card work-card"
   data-work
   data-category={work.category}
+  data-categories={work.categories.join(',')}
 >
-  <div class={`work-banner ${work.accent}`} aria-hidden="true">
-    {icons[work.accent]}
+  <div class="work-cover">
+    <img src={work.cover} alt={work.coverAlt} width="1280" height="853" loading="lazy" />
   </div>
   <div class="work-body">
-    <div class="meta">
-      <span class="chip pink">{work.category}</span>
-      <span>{work.status}</span>
-      <span>·</span>
-      <span>{work.year}</span>
-    </div>
+    <span class={`status-chip ${statusTone[work.status] ?? 'pink'}`}>{work.status}</span>
     <h3>{work.title}</h3>
     <p>{work.description}</p>
     {work.note && <p class="note">{work.note}</p>}

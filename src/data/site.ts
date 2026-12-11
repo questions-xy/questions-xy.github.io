@@ -28,6 +28,9 @@ export const site = {
 export interface Work {
   title: string;
   category: string;
+  categories: string[];
+  cover: string;
+  coverAlt: string;
   status: string;
   year: string;
   description: string;
@@ -37,34 +40,43 @@ export interface Work {
   note?: string;
 }
 
-export const workCategories = ['全部', '游戏', '网站', '影像'];
+export const workCategories = ['全部', '游戏', '网页', '影像', '3D'];
 
 export const works: Work[] = [
   {
     title: '小镇建造游戏',
     category: '游戏',
+    categories: ['游戏', '3D'],
+    cover: '/images/village.webp',
+    coverAlt: '等距 3D 微缩小镇岛：粉彩房屋、教堂、菜园、水井与环绕的河流木桥',
     status: '开发中',
     year: '2026',
     description:
-      '一款正在开发中的小镇建造游戏：规划道路与建筑，管理资源，让一座小镇慢慢运转起来。开发过程中的想法和改动会记录在博客里。',
+      '正在开发的建造类游戏：连续放置建筑、修直角道路、河流随机宽度配程序化桥梁。庄园、市政厅、学校、酒馆、诊所、浴场……15 栋建筑加 1 个角色的模型已经全部备齐。',
     tags: ['建造', '模拟经营', '开发日志'],
     accent: 'mint',
     featured: true,
   },
   {
-    title: 'Doodle Survivors / 涂鸦幸存者',
+    title: 'Doodle Survivors · 涂鸦幸存者',
     category: '游戏',
-    status: '已完成',
+    categories: ['游戏'],
+    cover: '/images/doodle.webp',
+    coverAlt: '方格纸上的涂鸦：斗篷小勇者抱着大铅笔剑，周围是蝙蝠、幽灵和云朵小怪物',
+    status: '可玩',
     year: '2026',
     description:
-      '一款涂鸦风格的幸存者类小游戏，在手绘感的画面里躲避、走位、升级，活得越久越好。',
+      '在方格纸上涂出来的生存小游戏：拿起铅笔剑，在一波波涂鸦怪物的围攻里活下去。画风就是课本边角那种随手涂鸦。',
     tags: ['小游戏', '涂鸦风', '幸存者'],
     accent: 'pink',
     featured: true,
   },
   {
     title: 'Papertrails 纸上漫游',
-    category: '网站',
+    category: '网页',
+    categories: ['网页'],
+    cover: '/images/paperworld.webp',
+    coverAlt: '纸艺立体书世界：蜿蜒纸径、纸河木桥、秋日纸树与小村庄',
     status: '学习作品',
     year: '2026',
     description:
@@ -77,6 +89,9 @@ export const works: Work[] = [
   {
     title: '三分钟舞蹈影像',
     category: '影像',
+    categories: ['影像'],
+    cover: '/images/dance.webp',
+    coverAlt: '蓝发女仆装少女在海边房间里起舞的动画风插画',
     status: '已完成',
     year: '2026',
     description:

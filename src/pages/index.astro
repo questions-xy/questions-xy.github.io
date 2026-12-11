@@ -3,7 +3,7 @@ import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PostCard from '../components/PostCard.astro';
 import WorkCard from '../components/WorkCard.astro';
-import { site, works, skills, interests } from '../data/site';
+import { site, works, workCategories, skills, interests } from '../data/site';
 
 const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
@@ -15,21 +15,9 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
 
 <BaseLayout>
   <section class="hero" aria-label="欢迎">
-    <img
-      class="hero-art"
-      src="/images/hero-window.webp"
-      alt="水彩插画：洒满阳光的窗边书桌，樱花枝探进窗来，桌上有摊开的手账和一杯茶"
-      width="1920"
-      height="1280"
-      fetchpriority="high"
-    />
-
     <div class="hero-content">
       <p class="hero-script">welcome to my little room <span class="flower">✿</span></p>
-      <h1>
-        <span class="line-cn">你好，我是</span>
-        <span class="line-name">Pichint</span>
-      </h1>
+      <h1>你好，我是 <span class="hl">Pichint</span></h1>
 
       <p class="terminal" aria-label={site.typingPhrases[0]}>
         <span class="prompt" aria-hidden="true">&gt;_</span>
@@ -50,9 +38,20 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
       </div>
 
       <div class="hero-actions">
-        <a class="btn primary" href="/works/">翻翻作品</a>
+        <a class="btn primary" href="#featured-works">翻翻作品</a>
         <a class="btn ghost" href="/blog/">看近况记录</a>
       </div>
+    </div>
+
+    <div class="hero-media">
+      <img
+        class="hero-art"
+        src="/images/hero-window.webp"
+        alt="水彩插画：洒满阳光的窗边书桌，樱花枝探进窗来，桌上有摊开的手账和一杯茶"
+        width="1920"
+        height="1280"
+        fetchpriority="high"
+      />
     </div>
 
     <aside class="sticky-note" aria-label={site.announcement.title}>
@@ -73,12 +72,22 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
 
   <section class="section" aria-labelledby="featured-works">
     <div class="section-head">
-      <div>
-        <span class="kicker">my works</span>
-        <h2 id="featured-works">翻翻作品</h2>
-      </div>
-      <span class="rule" aria-hidden="true"></span>
-      <a class="more" href="/works/">全部作品 →</a>
+      <h2 id="featured-works">作品集 <span class="en">works</span></h2>
+      <p class="sec-sub">游戏、网页、影像和模型——都是亲手折腾出来的东西。</p>
+    </div>
+    <div class="filter-row" role="group" aria-label="按类别筛选作品">
+      {
+        workCategories.map((cat) => (
+          <button
+            type="button"
+            class="filter-btn"
+            data-work-filter={cat}
+            aria-pressed={cat === '全部' ? 'true' : 'false'}
+          >
+            {cat}
+          </button>
+        ))
+      }
     </div>
     <div class="work-grid">
       {featuredWorks.map((work) => <WorkCard work={work} />)}
@@ -86,12 +95,11 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
   </section>
 
   <section class="section" aria-labelledby="latest-posts">
-    <div class="section-head">
+    <div class="section-head section-head-row">
       <div>
-        <span class="kicker">journal</span>
-        <h2 id="latest-posts">近况记录</h2>
+        <h2 id="latest-posts">手账记录 <span class="en">journal</span></h2>
+        <p class="sec-sub">开发日志、随记和折腾过程，一页一页贴进来。</p>
       </div>
-      <span class="rule" aria-hidden="true"></span>
       <a class="more" href="/blog/">全部文章 →</a>
     </div>
     <div class="post-grid">
@@ -100,12 +108,11 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
   </section>
 
   <section class="section" aria-labelledby="about-strip">
-    <div class="section-head">
+    <div class="section-head section-head-row">
       <div>
-        <span class="kicker">about me</span>
-        <h2 id="about-strip">关于这一页的主人</h2>
+        <h2 id="about-strip">关于 <span class="en">about</span></h2>
+        <p class="sec-sub">关于这一页的主人，和她正在做的东西。</p>
       </div>
-      <span class="rule" aria-hidden="true"></span>
       <a class="more" href="/about/">完整介绍 →</a>
     </div>
 
@@ -229,6 +236,20 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
     closeBtn?.addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', (event) => {
       if (event.target === dialog) dialog.close();
+    });
+  }
+
+  // 首页作品筛选（与作品页一致，支持多类别）
+  const workButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-work-filter]')];
+  const workCards = [...document.querySelectorAll<HTMLElement>('[data-work]')];
+  for (const btn of workButtons) {
+    btn.addEventListener('click', () => {
+      const category = btn.dataset.workFilter || '全部';
+      for (const b of workButtons) b.setAttribute('aria-pressed', String(b === btn));
+      for (const card of workCards) {
+        const cats = (card.dataset.categories || '').split(',');
+        card.hidden = !(category === '全部' || cats.includes(category));
+      }
     });
   }
 </script>

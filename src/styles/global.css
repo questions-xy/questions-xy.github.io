@@ -4,16 +4,16 @@
    ============================================================ */
 
 :root {
-  --cream: #fff8ec;
-  --paper: #fffdf7;
+  --cream: #fdf6ec;
+  --paper: #fdfaf4;
   --paper-soft: #fff6e8;
-  --ink: #2e3a52;
+  --ink: #3d4a63;
   --ink-soft: #5b6a84;
   --ink-faint: #8a97ad;
-  --pink: #ef7fa8;
-  --pink-deep: #e2608f;
+  --pink: #f49ac1;
+  --pink-deep: #e56b9f;
   --pink-soft: #ffe3ee;
-  --blue: #6fb3dd;
+  --blue: #7ec3e8;
   --blue-deep: #3f8fc4;
   --blue-soft: #e1f1fb;
   --mint: #7fc8a9;
@@ -23,14 +23,14 @@
   --sticky: #fff0bd;
   --sticky-edge: #f5dd8f;
   --highlight: #ffe9a8;
-  --line: #f0e2cf;
+  --line: #e8dfd2;
   --shadow-soft: 0 10px 30px rgba(190, 140, 90, 0.14);
   --shadow-card: 0 6px 22px rgba(190, 140, 90, 0.12);
   --radius-lg: 28px;
   --radius-md: 20px;
-  --font-serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
-  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
-    "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  --font-display: "ZCOOL KuaiLe", sans-serif;
+  --font-sans: "Noto Sans SC", system-ui, -apple-system, "PingFang SC",
+    "Microsoft YaHei", sans-serif;
   --font-script: "Caveat", "Segoe Script", cursive;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
 }
@@ -77,7 +77,7 @@ img {
 }
 
 .wrap {
-  width: min(1240px, calc(100% - 40px));
+  width: min(1120px, calc(100% - 40px));
   margin-inline: auto;
 }
 
@@ -176,15 +176,15 @@ img {
   box-shadow: 0 4px 12px rgba(226, 96, 143, 0.35);
 }
 .brand-name {
-  font-family: var(--font-serif);
-  font-weight: 900;
-  font-size: 1.28rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.35rem;
   letter-spacing: 0.01em;
 }
 .brand-script {
   font-family: var(--font-script);
   color: var(--pink-deep);
-  font-size: 1.25rem;
+  font-size: 1rem;
   font-weight: 700;
   transform: rotate(-2deg);
 }
@@ -309,8 +309,8 @@ a.chip:hover {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  font-family: var(--font-serif);
-  font-weight: 900;
+  font-family: var(--font-sans);
+  font-weight: 700;
   font-size: 1.05rem;
   padding: 0.72rem 1.9rem;
   border-radius: 999px;
@@ -344,82 +344,68 @@ a.chip:hover {
   position: relative;
   margin-top: 1.6rem;
   border-radius: var(--radius-lg);
-  background: linear-gradient(100deg, #fffaf0 0%, #fff6ea 52%, #fdf0e2 100%);
+  background: linear-gradient(100deg, #fffaf0 0%, #fdf6ec 52%, #fbeedd 100%);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-soft);
   overflow: hidden;
-  min-height: 660px;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  min-height: 480px;
+}
+.hero-media {
+  position: relative;
+  min-height: 480px;
 }
 .hero-art {
   position: absolute;
-  top: 0;
-  right: 0;
-  width: 60%;
+  inset: 0;
+  width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 82% 50%;
-  -webkit-mask-image: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(0, 0, 0, 0.35) 22%,
-    #000 46%
-  );
-  mask-image: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(0, 0, 0, 0.35) 22%,
-    #000 46%
-  );
+  object-position: 78% 50%;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.4) 18%, #000 42%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.4) 18%, #000 42%);
 }
 .hero-content {
   position: relative;
   z-index: 2;
-  width: min(620px, 58%);
-  padding: 3.4rem 0 3.2rem 3.6rem;
+  padding: 3.2rem 0.5rem 3rem 3.4rem;
+  align-self: center;
 }
 .hero-script {
   font-family: var(--font-script);
-  font-size: 1.9rem;
+  font-size: 1.5rem;
   font-weight: 700;
   color: var(--pink-deep);
-  margin: 0 0 0.4rem;
+  margin: 0 0 0.5rem;
   transform: rotate(-1.5deg);
   transform-origin: left center;
 }
 .hero-script .flower {
   color: var(--pink);
-  font-size: 1.5rem;
+  font-size: 1.25rem;
 }
 .hero h1 {
   margin: 0;
-  font-family: var(--font-serif);
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(2.6rem, 6vw, 4.2rem);
+  line-height: 1.08;
   color: var(--ink);
-  line-height: 1.18;
+  white-space: nowrap;
 }
-.hero h1 .line-cn {
-  display: block;
-  font-size: clamp(2.6rem, 5.2vw, 4.3rem);
-  letter-spacing: 0.04em;
-}
-.hero h1 .line-name {
-  display: inline-block;
+.hero h1 .hl {
   position: relative;
-  font-family: var(--font-script);
-  font-weight: 700;
-  font-size: clamp(3.6rem, 7vw, 5.9rem);
-  line-height: 1.05;
   color: var(--pink-deep);
-  padding: 0 0.18em;
-  margin-top: 0.1em;
+  padding: 0 0.08em;
 }
-.hero h1 .line-name::before {
+.hero h1 .hl::before {
   content: "";
   position: absolute;
-  left: -0.05em;
-  right: -0.05em;
-  bottom: 0.1em;
-  height: 0.34em;
+  left: -0.04em;
+  right: -0.04em;
+  bottom: 0.06em;
+  height: 0.3em;
   background: var(--highlight);
   border-radius: 999px;
   transform: rotate(-1.2deg);
@@ -427,7 +413,7 @@ a.chip:hover {
   opacity: 0.9;
 }
 .terminal {
-  margin-top: 1.7rem;
+  margin-top: 1.6rem;
   background: #33415e;
   border-radius: 16px;
   padding: 1rem 1.3rem;
@@ -435,7 +421,7 @@ a.chip:hover {
   font-family: var(--font-mono);
   font-size: 1rem;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 10px 24px rgba(46, 58, 82, 0.22);
+    0 10px 24px rgba(61, 74, 99, 0.22);
   min-height: 3.6rem;
   display: flex;
   align-items: center;
@@ -455,21 +441,19 @@ a.chip:hover {
   flex: none;
 }
 @keyframes caret-blink {
-  50% {
-    opacity: 0;
-  }
+  50% { opacity: 0; }
 }
 .hero-intro {
-  margin: 1.5rem 0 0;
-  font-size: 1.06rem;
+  margin: 1.4rem 0 0;
+  font-size: 1.05rem;
   color: var(--ink-soft);
-  max-width: 34em;
+  max-width: 32em;
 }
 .hero-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
-  margin-top: 1.4rem;
+  margin-top: 1.35rem;
 }
 .hero-tags .chip {
   font-size: 0.92rem;
@@ -479,15 +463,15 @@ a.chip:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
-  margin-top: 1.8rem;
+  margin-top: 1.7rem;
 }
 
 /* 今日公告便利贴 */
 .sticky-note {
   position: absolute;
   z-index: 3;
-  right: 2.4rem;
-  bottom: 2.2rem;
+  right: 1.8rem;
+  bottom: 1.8rem;
   width: 308px;
   background: linear-gradient(180deg, #fff6cf, var(--sticky));
   border: 1px solid var(--sticky-edge);
@@ -513,7 +497,7 @@ a.chip:hover {
 }
 .sticky-note h2 {
   margin: 0 0 0.4rem;
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-weight: 900;
   font-size: 1.12rem;
   color: #9a7414;
@@ -526,7 +510,7 @@ a.chip:hover {
 }
 .capsule-btn {
   margin-top: 0.95rem;
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-weight: 900;
   font-size: 0.95rem;
   color: #9a7414;
@@ -571,8 +555,8 @@ dialog.capsule-dialog::backdrop {
   margin: 0;
 }
 .capsule-inner h2 {
-  font-family: var(--font-serif);
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 400;
   margin: 0.2rem 0 0.8rem;
   font-size: 1.5rem;
 }
@@ -586,103 +570,100 @@ dialog.capsule-dialog::backdrop {
   margin-top: 3.6rem;
 }
 .section-head {
-  display: flex;
-  align-items: flex-end;
-  gap: 1.2rem;
-  margin-bottom: 1.5rem;
-}
-.section-head .kicker {
-  font-family: var(--font-script);
-  font-size: 1.45rem;
-  font-weight: 700;
-  color: var(--pink-deep);
-  display: block;
-  line-height: 1;
-  transform: rotate(-1.5deg);
-  transform-origin: left bottom;
+  margin-bottom: 1.4rem;
 }
 .section-head h2 {
-  margin: 0.15rem 0 0;
-  font-family: var(--font-serif);
-  font-weight: 900;
-  font-size: 1.9rem;
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 2.3rem;
   line-height: 1.25;
+  color: var(--ink);
 }
-.section-head .rule {
-  flex: 1;
-  border-bottom: 2px dashed #ecd9bd;
-  margin-bottom: 0.65rem;
+.section-head h2 .en {
+  font-family: var(--font-script);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--blue-deep);
+  margin-left: 0.5rem;
+  vertical-align: 0.35em;
+}
+.section-head .sec-sub {
+  margin: 0.55rem 0 0;
+  color: var(--ink-soft);
+  font-size: 1.02rem;
 }
 .section-head .more {
   font-weight: 700;
   white-space: nowrap;
-  margin-bottom: 0.3rem;
+}
+.section-head-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.2rem;
 }
 
 /* 作品卡 */
 .work-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
-  gap: 1.6rem;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.8rem;
+  margin-top: 1.6rem;
 }
 .work-card {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  border-radius: 22px;
   transition: transform 0.18s, box-shadow 0.18s;
 }
 .work-card:hover {
-  transform: translateY(-4px) rotate(-0.4deg);
+  transform: translateY(-4px);
   box-shadow: 0 16px 34px rgba(190, 140, 90, 0.2);
 }
-.work-banner {
-  height: 118px;
-  display: grid;
-  place-items: center;
-  font-size: 2.9rem;
-  position: relative;
+.work-cover {
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--blue-soft);
 }
-.work-banner::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.5) 1.3px, transparent 1.4px)
-    0 0 / 18px 18px;
-}
-.work-banner.pink {
-  background: linear-gradient(135deg, #ffd9e7, #ffb9d2);
-  color: #c94f7e;
-}
-.work-banner.blue {
-  background: linear-gradient(135deg, #d6ecfa, #aed8f4);
-  color: #2f7fb3;
-}
-.work-banner.mint {
-  background: linear-gradient(135deg, #d9f2e4, #aee3c8);
-  color: #2f8261;
-}
-.work-banner.peach {
-  background: linear-gradient(135deg, #ffe6d2, #ffcda6);
-  color: #c4742f;
+.work-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .work-body {
-  padding: 1.25rem 1.4rem 1.45rem;
+  padding: 1.35rem 1.6rem 1.6rem;
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.6rem;
   flex: 1;
 }
+.status-chip {
+  align-self: flex-start;
+  font-size: 0.85rem;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 0.16rem 0.85rem;
+  line-height: 1.55;
+}
+.status-chip.yellow { background: #fdf0c0; color: #9a7414; }
+.status-chip.green { background: #d9f2e2; color: #2f8261; }
+.status-chip.blue { background: var(--blue-soft); color: var(--blue-deep); }
+.status-chip.pink { background: var(--pink-soft); color: var(--pink-deep); }
 .work-body h3 {
   margin: 0;
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-weight: 900;
-  font-size: 1.22rem;
+  font-size: 1.32rem;
   line-height: 1.4;
+  color: var(--ink);
 }
 .work-body p {
   margin: 0;
   color: var(--ink-soft);
-  font-size: 0.96rem;
+  font-size: 1rem;
+  line-height: 1.85;
   flex: 1;
 }
 .work-body .note {
@@ -720,7 +701,7 @@ dialog.capsule-dialog::backdrop {
 }
 .post-card h3 {
   margin: 0.55rem 0 0.4rem;
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-weight: 900;
   font-size: 1.24rem;
   line-height: 1.45;
@@ -750,8 +731,8 @@ dialog.capsule-dialog::backdrop {
 }
 .panel h3 {
   margin: 0 0 1.2rem;
-  font-family: var(--font-serif);
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 400;
   font-size: 1.3rem;
 }
 .skill {
@@ -818,8 +799,8 @@ dialog.capsule-dialog::backdrop {
   border: 3px solid #fff;
 }
 .identity-strip .who {
-  font-family: var(--font-serif);
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 400;
   font-size: 1.35rem;
   line-height: 1.3;
 }
@@ -860,7 +841,7 @@ dialog.capsule-dialog::backdrop {
 }
 .page-hero .kicker {
   font-family: var(--font-script);
-  font-size: 1.6rem;
+  font-size: 1.35rem;
   font-weight: 700;
   color: var(--pink-deep);
   margin: 0;
@@ -869,10 +850,18 @@ dialog.capsule-dialog::backdrop {
 }
 .page-title {
   margin: 0.2rem 0 0.4rem;
-  font-family: var(--font-serif);
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 400;
   font-size: clamp(2rem, 4vw, 2.9rem);
   line-height: 1.25;
+}
+.page-title .en {
+  font-family: var(--font-script);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--blue-deep);
+  margin-left: 0.4rem;
+  vertical-align: 0.5em;
 }
 .page-lede {
   margin: 0;
@@ -921,7 +910,7 @@ dialog.capsule-dialog::backdrop {
   gap: 0.5rem;
 }
 .filter-row .label {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-weight: 900;
   color: var(--ink-faint);
   margin-right: 0.3rem;
@@ -932,9 +921,10 @@ dialog.capsule-dialog::backdrop {
   font-weight: 600;
   color: var(--ink-soft);
   background: #fff;
-  border: 1.5px dashed #e8d5bd;
+  border: 1.5px solid var(--line);
   border-radius: 999px;
-  padding: 0.28rem 0.95rem;
+  padding: 0.45rem 1.5rem;
+  font-size: 1rem;
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -943,16 +933,22 @@ dialog.capsule-dialog::backdrop {
   color: var(--pink-deep);
 }
 .filter-btn[aria-pressed="true"] {
-  background: var(--pink);
-  border: 1.5px solid var(--pink-deep);
+  background: var(--blue);
+  border: 1.5px solid var(--blue);
   color: #fff;
-  box-shadow: 2px 2px 0 rgba(46, 58, 82, 0.25);
+  font-weight: 700;
 }
 .result-count {
   margin: 0;
   color: var(--ink-faint);
   font-size: 0.9rem;
 }
+
+.toolbar.plain {
+  margin-top: 1.4rem;
+  padding: 0;
+}
+.work-grid + .empty-state { margin-top: 1.6rem; }
 
 /* 博客时间线 */
 .timeline {
@@ -1000,7 +996,7 @@ dialog.capsule-dialog::backdrop {
 }
 .timeline-card h3 {
   margin: 0.5rem 0 0.4rem;
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-weight: 900;
   font-size: 1.35rem;
   line-height: 1.45;
@@ -1034,7 +1030,7 @@ dialog.capsule-dialog::backdrop {
   border-radius: var(--radius-lg);
 }
 .article h1 {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-weight: 900;
   font-size: clamp(1.9rem, 3.6vw, 2.7rem);
   line-height: 1.35;
@@ -1046,7 +1042,7 @@ dialog.capsule-dialog::backdrop {
   color: #3d4a63;
 }
 .prose h2 {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-weight: 900;
   font-size: 1.5rem;
   margin: 2.2rem 0 0.8rem;
@@ -1055,7 +1051,7 @@ dialog.capsule-dialog::backdrop {
   line-height: 1.4;
 }
 .prose h3 {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-weight: 900;
   font-size: 1.22rem;
   margin: 1.8rem 0 0.6rem;
@@ -1126,7 +1122,7 @@ dialog.capsule-dialog::backdrop {
 .article-nav a {
   padding: 1.2rem 1.5rem;
   color: var(--ink);
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-weight: 700;
   transition: transform 0.15s;
 }
@@ -1168,8 +1164,8 @@ dialog.capsule-dialog::backdrop {
 }
 .identity-card h2 {
   margin: 0;
-  font-family: var(--font-serif);
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 400;
   font-size: 1.6rem;
 }
 .identity-card .role {
@@ -1185,7 +1181,7 @@ dialog.capsule-dialog::backdrop {
   padding: 2.4rem 2.6rem 2.1rem;
 }
 .about-main h2 {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-weight: 900;
   font-size: 1.45rem;
   margin: 1.9rem 0 0.8rem;
@@ -1228,7 +1224,7 @@ dialog.capsule-dialog::backdrop {
 }
 .footer-pill .foot-script {
   font-family: var(--font-script);
-  font-size: 1.35rem;
+  font-size: 1.45rem;
   font-weight: 700;
   color: var(--pink-deep);
 }
@@ -1239,9 +1235,9 @@ dialog.capsule-dialog::backdrop {
 /* ---------- 响应式 ---------- */
 @media (max-width: 1020px) {
   .hero-content {
-    width: min(600px, 66%);
-    padding-left: 2.6rem;
+    padding-left: 2.4rem;
   }
+  .hero h1 { white-space: normal; }
   .sticky-note {
     width: 272px;
     right: 1.4rem;
@@ -1287,18 +1283,21 @@ dialog.capsule-dialog::backdrop {
     display: flex;
     flex-direction: column;
   }
-  .hero-art {
-    position: relative;
+  .hero-media {
     order: 2;
-    width: 100%;
+    min-height: 300px;
     height: 300px;
+  }
+  .hero-art {
     -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 26%);
     mask-image: linear-gradient(180deg, transparent 0%, #000 26%);
   }
   .hero-content {
     order: 1;
-    width: auto;
     padding: 2.4rem 1.7rem 0.6rem;
+  }
+  .work-grid {
+    grid-template-columns: 1fr;
   }
   .sticky-note {
     position: relative;
