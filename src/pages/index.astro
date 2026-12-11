@@ -16,8 +16,8 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
 <BaseLayout>
   <section class="hero" aria-label="欢迎">
     <div class="hero-content">
-      <p class="hero-script">welcome to my little room <span class="flower">✿</span></p>
-      <h1>你好，我是 <span class="hl">Pichint</span></h1>
+      <p class="hero-script">{site.welcome} <span class="flower">✿</span></p>
+      <h1>你好，我是 <span class="hl">{site.heroName}</span></h1>
 
       <p class="terminal" aria-label={site.typingPhrases[0]}>
         <span class="prompt" aria-hidden="true">&gt;_</span>
@@ -26,15 +26,10 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
         </span><span class="typing-caret" aria-hidden="true"></span>
       </p>
 
-      <p class="hero-intro">
-        这里是我的手账小站：把正在做的游戏、折腾出来的网页和影像，一页一页贴进来。
-        做得慢没关系，重要的是每一页都真的做出来了。
-      </p>
+<p class="hero-intro">{site.heroIntro}</p>
 
       <div class="hero-tags">
-        <span class="chip pink">独立游戏开发</span>
-        <span class="chip blue">3D 建模</span>
-        <span class="chip mint">AI 影像实验</span>
+        {site.heroTags.map((t, i) => <span class={`chip ${['pink','blue','mint'][i % 3]}`}>{t}</span>)}
       </div>
 
       <div class="hero-actions">
@@ -46,7 +41,7 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
     <div class="hero-media">
       <img
         class="hero-art"
-        src="/images/hero-window.webp"
+        src={site.heroImage}
         alt="水彩插画：洒满阳光的窗边书桌，樱花枝探进窗来，桌上有摊开的手账和一杯茶"
         width="1920"
         height="1280"
@@ -73,7 +68,7 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
   <section class="section" aria-labelledby="featured-works">
     <div class="section-head">
       <h2 id="featured-works">作品集 <span class="en">works</span></h2>
-      <p class="sec-sub">游戏、网页、影像和模型——都是亲手折腾出来的东西。</p>
+      <p class="sec-sub">{site.worksIntro}</p>
     </div>
     <div class="filter-row" role="group" aria-label="按类别筛选作品">
       {
@@ -98,7 +93,7 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
     <div class="section-head section-head-row">
       <div>
         <h2 id="latest-posts">手账记录 <span class="en">journal</span></h2>
-        <p class="sec-sub">开发日志、随记和折腾过程，一页一页贴进来。</p>
+        <p class="sec-sub">{site.journalIntro}</p>
       </div>
       <a class="more" href="/blog/">全部文章 →</a>
     </div>
@@ -111,7 +106,7 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
     <div class="section-head section-head-row">
       <div>
         <h2 id="about-strip">关于 <span class="en">about</span></h2>
-        <p class="sec-sub">关于这一页的主人，和她正在做的东西。</p>
+        <p class="sec-sub">{site.aboutIntro}</p>
       </div>
       <a class="more" href="/about/">完整介绍 →</a>
     </div>
@@ -119,7 +114,7 @@ const allTags = [...new Set(posts.flatMap((p) => p.data.tags))];
     <div class="home-duo">
       <div class="card panel tape blue">
         <div class="identity-strip">
-          <div class="avatar" aria-hidden="true">P</div>
+          {site.avatar ? <img class="avatar" src={site.avatar} alt="" style="object-fit:cover" /> : <div class="avatar" aria-hidden="true">{site.author.slice(0,1)}</div>}
           <div>
             <div class="who">{site.author}</div>
             <div class="role">{site.identity.role}</div>

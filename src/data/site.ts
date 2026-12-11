@@ -4,28 +4,9 @@
 // ============================================================
 
 
-export const site = {
-  name: 'Pichint 的手账小站',
-  shortName: 'Pichint',
-  author: 'Pichint',
-  description: '记录游戏开发、网站实验和影像创作的个人手账。',
-  // 首页终端打字副标题会轮流显示这些句子
-  typingPhrases: [
-    '正在开发一座小镇……',
-    '把想法做成游戏、网站和影像。',
-    '今天也往手账里贴一页新的记录。',
-  ],
-  identity: {
-    role: '游戏开发者 / 创作者',
-    status: '小镇建造游戏开发中',
-    motto: '先把东西做出来，再慢慢把它做好。',
-    location: '（待填写）',
-  },
-  announcement: {
-    title: '今日公告',
-    body: '小镇建造游戏开发中，建筑模型已经攒齐 15 栋啦。',
-  },
-};
+import siteData from './site.json';
+
+export const site = siteData;
 
 export interface Work {
   slug?: string;
@@ -50,18 +31,6 @@ export interface Work {
 export const workCategories = ['全部', '游戏', '网页', '影像', '3D'];
 
 
-export const skills = [
-  { name: '游戏开发', level: 80, note: '小镇建造游戏持续开发中' },
-  { name: '网站与互动页面', level: 70, note: '喜欢把页面做成可以逛的地方' },
-  { name: 'AI 辅助创作', level: 85, note: '用 AI 做游戏、网站、影像和 3D 模型' },
-  { name: '3D 建模流程', level: 65, note: '四视图生成模型，再导入引擎使用' },
-];
+export const skills = siteData.skills;
 
-export const interests = [
-  '游戏开发',
-  '二次元手账风',
-  '互动网页',
-  '影像创作',
-  '3D 模型',
-  '把想法快速做成成品',
-];
+export const interests = siteData.interests;

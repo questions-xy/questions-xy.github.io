@@ -38,4 +38,9 @@ const works = defineCollection({
   }),
 });
 
-export const collections = { blog, works };
+const pages = defineCollection({
+  loader: glob({ pattern: '**/[^_]*.md', base: './src/content/pages' }),
+  schema: z.object({ title: z.string().default(''), lede: z.string().default('') }),
+});
+
+export const collections = { blog, works, pages };

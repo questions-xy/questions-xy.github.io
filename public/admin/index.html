@@ -52,6 +52,7 @@ button.danger{background:#fff;color:#d9534f;border:1px solid #f0c9c7}button:disa
   <div class="tabs">
     <button id="tabWorks" class="on">作品集</button>
     <button id="tabPosts">手账文章（Markdown）</button>
+    <button id="tabSite">网站设置</button>
   </div>
 
   <section id="worksPane">
@@ -137,6 +138,57 @@ button.danger{background:#fff;color:#d9534f;border:1px solid #f0c9c7}button:disa
       </div>
     </div>
   </section>
+  <section id="sitePane" class="hidden">
+    <div class="card">
+      <b>名字与头像</b>
+      <div class="grid2">
+        <div><label>你的名字（身份卡、页脚）</label><input type="text" id="sAuthor"></div>
+        <div><label>导航栏名字</label><input type="text" id="sShortName"></div>
+      </div>
+      <label>网站名（浏览器标题）</label><input type="text" id="sName">
+      <label>头像图片（不填就显示名字首字母）</label>
+      <div class="row"><input type="text" id="sAvatar" class="grow" placeholder="/images/xxx.png"><button type="button" class="ghost" id="sAvatarBtn">上传头像</button><input type="file" id="sAvatarFile" accept="image/*" class="hidden"></div>
+      <img id="sAvatarPreview" style="width:80px;height:80px;object-fit:cover;border-radius:50%;margin-top:10px">
+      <label>网站简介（搜索引擎显示）</label><input type="text" id="sDescription">
+    </div>
+    <div class="card">
+      <b>首页欢迎区</b>
+      <label>欢迎语（小字）</label><input type="text" id="sWelcome">
+      <label>大标题名字（你好，我是 ___）</label><input type="text" id="sHeroName">
+      <label>打字机句子（一行一句，轮流显示）</label><textarea id="sTyping"></textarea>
+      <label>介绍段落</label><textarea id="sHeroIntro"></textarea>
+      <label>标签贴纸（逗号分隔）</label><input type="text" id="sHeroTags">
+      <label>右侧插画</label>
+      <div class="row"><input type="text" id="sHeroImage" class="grow"><button type="button" class="ghost" id="sHeroImageBtn">上传插画</button><input type="file" id="sHeroImageFile" accept="image/*" class="hidden"></div>
+      <div class="grid2">
+        <div><label>公告标题</label><input type="text" id="sAnnTitle"></div>
+        <div><label>公告内容</label><input type="text" id="sAnnBody"></div>
+      </div>
+      <label>作品集板块介绍</label><input type="text" id="sWorksIntro">
+      <label>手账记录板块介绍</label><input type="text" id="sJournalIntro">
+      <label>关于板块介绍</label><input type="text" id="sAboutIntro">
+    </div>
+    <div class="card">
+      <b>关于我</b>
+      <div class="grid2">
+        <div><label>身份 / 职业</label><input type="text" id="sRole"></div>
+        <div><label>状态</label><input type="text" id="sStatus"></div>
+      </div>
+      <div class="grid2">
+        <div><label>座右铭</label><input type="text" id="sMotto"></div>
+        <div><label>坐标</label><input type="text" id="sLocation"></div>
+      </div>
+      <label>技能条（一行一个：名字 | 百分比 | 说明）</label><textarea id="sSkills"></textarea>
+      <label>兴趣贴纸（逗号分隔）</label><input type="text" id="sInterests">
+      <label>关于页标题</label><input type="text" id="sAboutTitle">
+      <label>关于页副标题</label><input type="text" id="sAboutLede">
+      <label>关于页主要内容（Markdown）</label>
+      <div class="row" style="margin-bottom:8px"><button type="button" class="ghost" id="sInsertImgBtn">插入图片</button><input type="file" id="sInsertImgFile" accept="image/*" class="hidden"></div>
+      <textarea class="md" id="sAboutBody"></textarea>
+      <label>预览</label><div class="preview" id="sAboutPreview"></div>
+      <div class="row" style="margin-top:16px"><button id="saveSite">保存网站设置</button></div>
+    </div>
+  </section>
 </div>
 </div>
 
@@ -176,14 +228,16 @@ async function tryLogin(t){
   localStorage.setItem('pichhome_token',token);
   $('login').classList.add('hidden');$('app').classList.remove('hidden');
   $('who').textContent='已登录：'+OWNER+'/'+REPO;
-  await loadWorks(); await loadPosts();
+  await loadWorks(); await loadPosts(); await loadSite();
 }
 $('loginBtn').onclick=async()=>{const t=$('token').value.trim();if(!t)return msg('先粘贴密钥',false);
   $('loginBtn').disabled=true;try{await tryLogin(t);msg('登录成功，可以开始编辑啦',true);}catch(e){msg('登录失败：'+e.message,false);}finally{$('loginBtn').disabled=false;}};
 $('logout').onclick=()=>{localStorage.removeItem('pichhome_token');location.reload();};
 // ---------- 标签页 ----------
-$('tabWorks').onclick=()=>{$('tabWorks').classList.add('on');$('tabPosts').classList.remove('on');$('worksPane').classList.remove('hidden');$('postsPane').classList.add('hidden');};
-$('tabPosts').onclick=()=>{$('tabPosts').classList.add('on');$('tabWorks').classList.remove('on');$('postsPane').classList.remove('hidden');$('worksPane').classList.add('hidden');};
+function showTab(tab,pane){['tabWorks','tabPosts','tabSite'].forEach(t=>$(t).classList.toggle('on',t===tab));['worksPane','postsPane','sitePane'].forEach(p=>$(p).classList.toggle('hidden',p!==pane));}
+$('tabWorks').onclick=()=>showTab('tabWorks','worksPane');
+$('tabPosts').onclick=()=>showTab('tabPosts','postsPane');
+$('tabSite').onclick=()=>showTab('tabSite','sitePane');
 // ---------- 作品 ----------
 const CATS=['游戏','网页','影像','3D'];
 $('wCats').innerHTML=CATS.map(c=>'<label><input type="checkbox" value="'+c+'"> '+c+'</label>').join('');
@@ -363,6 +417,66 @@ $('deletePost').onclick=async()=>{if(!editingPost)return;
     await gh('/contents/'+editingPost.path,{method:'DELETE',body:JSON.stringify({message:'delete post',sha:f.sha,branch:BRANCH})});
     await loadPosts();$('postForm').classList.add('hidden');msg('文章已删除，约 1–2 分钟后网站更新',true);
   }catch(e){msg('删除失败：'+e.message,false);}};
+
+// ---------- 网站设置 ----------
+let siteData=null;
+async function loadSite(){
+  const f=await getFile('src/data/site.json');siteData=JSON.parse(b64decode(f.content));
+  const d=siteData;
+  $('sAuthor').value=d.author||'';$('sShortName').value=d.shortName||'';$('sName').value=d.name||'';
+  $('sAvatar').value=d.avatar||'';$('sAvatarPreview').src=d.avatar||'';$('sDescription').value=d.description||'';
+  $('sWelcome').value=d.welcome||'';$('sHeroName').value=d.heroName||'';
+  $('sTyping').value=(d.typingPhrases||[]).join('\n');$('sHeroIntro').value=d.heroIntro||'';
+  $('sHeroTags').value=(d.heroTags||[]).join(', ');$('sHeroImage').value=d.heroImage||'';
+  $('sAnnTitle').value=(d.announcement||{}).title||'';$('sAnnBody').value=(d.announcement||{}).body||'';
+  $('sWorksIntro').value=d.worksIntro||'';$('sJournalIntro').value=d.journalIntro||'';$('sAboutIntro').value=d.aboutIntro||'';
+  const id=d.identity||{};$('sRole').value=id.role||'';$('sStatus').value=id.status||'';$('sMotto').value=id.motto||'';$('sLocation').value=id.location||'';
+  $('sSkills').value=(d.skills||[]).map(x=>x.name+' | '+x.level+' | '+x.note).join('\n');
+  $('sInterests').value=(d.interests||[]).join(', ');
+  try{const af=await getFile('src/content/pages/about.md');const{meta,body}=parseFrontmatter(b64decode(af.content));
+    $('sAboutTitle').value=unquote(meta.title);$('sAboutLede').value=unquote(meta.lede);$('sAboutBody').value=body.replace(/^\n+/,'');
+  }catch(e){}
+  renderAboutPreview();
+}
+function renderAboutPreview(){$('sAboutPreview').innerHTML=window.marked?marked.parse($('sAboutBody').value):'';}
+$('sAboutBody').addEventListener('input',renderAboutPreview);
+async function uploadTo(inputId,file,previewId){
+  const url=await uploadImage(file);$(inputId).value=url;
+  if(previewId)$(previewId).src=URL.createObjectURL(file);
+  msg('图片已上传，保存网站设置后生效',true);
+}
+$('sAvatarBtn').onclick=()=>$('sAvatarFile').click();
+$('sAvatarFile').onchange=async e=>{if(e.target.files[0])try{await uploadTo('sAvatar',e.target.files[0],'sAvatarPreview');}catch(err){msg('上传失败：'+err.message,false);}};
+$('sHeroImageBtn').onclick=()=>$('sHeroImageFile').click();
+$('sHeroImageFile').onchange=async e=>{if(e.target.files[0])try{await uploadTo('sHeroImage',e.target.files[0]);}catch(err){msg('上传失败：'+err.message,false);}};
+$('sInsertImgBtn').onclick=()=>$('sInsertImgFile').click();
+$('sInsertImgFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const url=await uploadImage(f);const ta=$('sAboutBody');ta.value=ta.value.slice(0,ta.selectionStart)+'\n![]('+url+')\n'+ta.value.slice(ta.selectionStart);renderAboutPreview();msg('图片已插入，保存后生效',true);}catch(err){msg('上传失败：'+err.message,false);}};
+$('saveSite').onclick=async()=>{
+  const d={...siteData,
+    author:$('sAuthor').value.trim(),shortName:$('sShortName').value.trim(),name:$('sName').value.trim(),
+    avatar:$('sAvatar').value.trim(),description:$('sDescription').value.trim(),
+    welcome:$('sWelcome').value.trim(),heroName:$('sHeroName').value.trim(),
+    typingPhrases:$('sTyping').value.split('\n').map(x=>x.trim()).filter(Boolean),
+    heroIntro:$('sHeroIntro').value.trim(),
+    heroTags:$('sHeroTags').value.split(/[,，]/).map(x=>x.trim()).filter(Boolean),
+    heroImage:$('sHeroImage').value.trim(),
+    announcement:{title:$('sAnnTitle').value.trim(),body:$('sAnnBody').value.trim()},
+    worksIntro:$('sWorksIntro').value.trim(),journalIntro:$('sJournalIntro').value.trim(),aboutIntro:$('sAboutIntro').value.trim(),
+    identity:{role:$('sRole').value.trim(),status:$('sStatus').value.trim(),motto:$('sMotto').value.trim(),location:$('sLocation').value.trim()},
+    skills:$('sSkills').value.split('\n').map(line=>{const[a,b,c]=line.split('|').map(x=>(x||'').trim());return{name:a,level:Math.min(100,Math.max(0,+b||0)),note:c||''};}).filter(x=>x.name),
+    interests:$('sInterests').value.split(/[,，]/).map(x=>x.trim()).filter(Boolean)};
+  $('saveSite').disabled=true;
+  try{
+    const f=await getFile('src/data/site.json');
+    await putFile('src/data/site.json',b64encode(JSON.stringify(d,null,2)+'\n'),'edit site settings',f.sha);
+    const about='---\ntitle: '+JSON.stringify($('sAboutTitle').value.trim())+'\nlede: '+JSON.stringify($('sAboutLede').value.trim())+'\n---\n\n'+$('sAboutBody').value.trim()+'\n';
+    let asha=null;try{asha=(await getFile('src/content/pages/about.md')).sha;}catch(e){}
+    await putFile('src/content/pages/about.md',b64encode(about),'edit about page',asha);
+    siteData=d;msg('网站设置已保存，约 1–2 分钟后网站更新',true);
+  }catch(e){msg('保存失败：'+e.message,false);}finally{$('saveSite').disabled=false;}
+};
+
 // ---------- 启动 ----------
 if(token){tryLogin(token).catch(()=>{$('login').classList.remove('hidden');});}
 else{$('login').classList.remove('hidden');}
