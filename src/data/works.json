@@ -1,0 +1,80 @@
+[
+  {
+    "accent": "mint",
+    "categories": [
+      "游戏",
+      "3D"
+    ],
+    "category": "游戏",
+    "cover": "/images/village.webp",
+    "coverAlt": "等距 3D 微缩小镇岛：粉彩房屋、教堂、菜园、水井与环绕的河流木桥",
+    "description": "正在开发的建造类游戏：连续放置建筑、修直角道路、河流随机宽度配程序化桥梁。庄园、市政厅、学校、酒馆、诊所、浴场……15 栋建筑加 1 个角色的模型已经全部备齐。",
+    "featured": true,
+    "status": "开发中",
+    "tags": [
+      "建造",
+      "模拟经营",
+      "开发日志"
+    ],
+    "title": "小镇建造游戏",
+    "year": "2026"
+  },
+  {
+    "accent": "pink",
+    "categories": [
+      "游戏"
+    ],
+    "category": "游戏",
+    "cover": "/images/doodle.webp",
+    "coverAlt": "方格纸上的涂鸦：斗篷小勇者抱着大铅笔剑，周围是蝙蝠、幽灵和云朵小怪物",
+    "description": "在方格纸上涂出来的生存小游戏：拿起铅笔剑，在一波波涂鸦怪物的围攻里活下去。画风就是课本边角那种随手涂鸦。",
+    "featured": true,
+    "status": "可玩",
+    "tags": [
+      "小游戏",
+      "涂鸦风",
+      "幸存者"
+    ],
+    "title": "Doodle Survivors · 涂鸦幸存者",
+    "year": "2026"
+  },
+  {
+    "accent": "peach",
+    "categories": [
+      "网页"
+    ],
+    "category": "网页",
+    "cover": "/images/paperworld.webp",
+    "coverAlt": "纸艺立体书世界：蜿蜒纸径、纸河木桥、秋日纸树与小村庄",
+    "description": "一个可以漫游的纸艺立体书世界网页。复刻学习作品，原作来自 xikhar 的 Papertrails，这里仅作学习与展示。",
+    "featured": true,
+    "note": "原作：xikhar.github.io/papertrails",
+    "status": "学习作品",
+    "tags": [
+      "纸艺",
+      "互动网页",
+      "复刻学习"
+    ],
+    "title": "Papertrails 纸上漫游",
+    "year": "2026"
+  },
+  {
+    "accent": "blue",
+    "categories": [
+      "影像"
+    ],
+    "category": "影像",
+    "cover": "/images/dance.webp",
+    "coverAlt": "蓝发女仆装少女在海边房间里起舞的动画风插画",
+    "description": "一段三分钟的舞蹈影像作品，由多个片段拼接成完整的节奏与画面，是一次关于一致性和耐心的练习。",
+    "featured": true,
+    "status": "已完成",
+    "tags": [
+      "影像",
+      "舞蹈",
+      "AI 辅助创作"
+    ],
+    "title": "三分钟舞蹈影像",
+    "year": "2026"
+  }
+]

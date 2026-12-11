@@ -11,6 +11,15 @@
 - `/works/` 作品陈列，支持类别筛选
 - `/about/` 关于页（资料、技能条、兴趣）
 
+## 网页编辑（Pages CMS）
+
+不用碰代码也能新增作品和文章：
+
+1. 打开 [app.pagescms.org](https://app.pagescms.org)，用 GitHub 账号登录。
+2. 首次使用需按提示安装 Pages CMS 的 GitHub App，并授权 `questions-xy.github.io` 仓库。
+3. 打开仓库后，在「作品集」里点新增，填标题、类别、状态、介绍，上传封面图（会自动存到 `public/images/`），保存即可；写文章则进「手账文章」新增：正文是可视化编辑器，可直接排版（标题、加粗、列表、引用、分割线），插入链接，也可上传图片/二维码插入文中（图片同样存到 `public/images/`）。
+4. 保存后 Pages CMS 会把改动提交到仓库，GitHub Actions 自动部署，等 1–2 分钟刷新网站就能看到。
+
 ## 本地运行
 
 环境要求：Node.js 24（与 GitHub Pages 工作流一致）和 npm。
@@ -54,7 +63,7 @@ draft: false
 
 写完后提交并推送到 `main` 分支，GitHub Actions 会自动构建发布。
 
-改站点文案（站名、公告、身份卡、作品、技能等）去 `src/data/site.ts`，都集中在那里。
+改站点文案（站名、公告、身份卡、技能等）去 `src/data/site.ts`；作品列表在 `src/data/works.json`，推荐用上面的 Pages CMS 网页编辑。
 
 ## 部署到 GitHub Pages
 
@@ -99,7 +108,8 @@ const SITE_URL = 'https://<你的用户名>.github.io';
 src/
 ├─ content/blog/     文章 Markdown
 ├─ content.config.ts 文章集合的字段定义
-├─ data/site.ts      站名、公告、作品、技能等可编辑资料
+├─ data/site.ts      站名、公告、技能等可编辑资料
+├─ data/works.json   作品列表（Pages CMS 编辑）
 ├─ components/       文章卡片、作品卡片
 ├─ layouts/          页面布局（导航、花瓣、页脚）
 ├─ pages/            首页 / 博客 / 文章 / 作品 / 关于 / 404

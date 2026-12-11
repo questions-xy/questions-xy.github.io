@@ -1,0 +1,147 @@
+# Pages CMS 网页编辑配置：在 app.pagescms.org 用 GitHub 登录后，
+# 可在表单里新增/编辑作品与文章、上传封面图，保存即提交到仓库并自动部署。
+media:
+  - name: images
+    label: 图片
+    input: public/images
+    output: /images
+    categories: [image]
+    rename: safe
+
+settings:
+  content:
+    merge: true
+
+content:
+  - name: works
+    label: 作品集
+    type: file
+    path: src/data/works.json
+    format: json
+    list: true
+    fields:
+      - name: title
+        label: 标题
+        type: string
+        required: true
+      - name: category
+        label: 主类别
+        type: select
+        options:
+          values: [游戏, 网页, 影像, 3D]
+      - name: categories
+        label: 类别（可多选，筛选时用）
+        type: select
+        options:
+          multiple: true
+          values: [游戏, 网页, 影像, 3D]
+      - name: cover
+        label: 封面图
+        type: image
+        options:
+          media: images
+      - name: coverAlt
+        label: 封面说明
+        type: string
+      - name: status
+        label: 状态
+        type: select
+        options:
+          values: [开发中, 可玩, 学习作品, 已完成]
+      - name: year
+        label: 年份
+        type: string
+      - name: description
+        label: 介绍
+        type: text
+      - name: tags
+        label: 标签
+        type: string
+        list: true
+      - name: accent
+        label: 卡片颜色
+        type: select
+        options:
+          values:
+            - { value: pink, label: 粉色 }
+            - { value: blue, label: 蓝色 }
+            - { value: mint, label: 薄荷绿 }
+            - { value: peach, label: 蜜桃色 }
+      - name: featured
+        label: 首页精选
+        type: boolean
+        default: true
+      - name: note
+        label: 备注（可选）
+        type: string
+
+  - name: blog
+    label: 手账文章
+    type: collection
+    path: src/content/blog
+    subfolders: false
+    # 中文标题 slug 不可靠，用日期+时间作文件名；新建时可改成英文 slug。
+    filename:
+      template: '{year}-{month}-{day}-{hour}{minute}{second}.md'
+      field: create
+    view:
+      fields: [title, pubDate, category, draft]
+      primary: title
+      sort: [pubDate, title]
+      search: [title, tags]
+      default:
+        sort: pubDate
+        order: desc
+    fields:
+      - name: title
+        label: 标题
+        type: string
+        required: true
+      - name: description
+        label: 一句话摘要
+        type: text
+        required: true
+      - name: pubDate
+        label: 发布日期
+        type: date
+        required: true
+        options:
+          format: yyyy-MM-dd
+      - name: updatedDate
+        label: 更新日期（可选）
+        type: date
+        default: ''
+        options:
+          format: yyyy-MM-dd
+      - name: tags
+        label: 标签
+        type: string
+        list: true
+      - name: category
+        label: 分类
+        type: select
+        default: 随记
+        options:
+          values: [随记, 游戏开发, 创作方法]
+      - name: draft
+        label: 草稿（勾选则不发布）
+        type: boolean
+        default: false
+      - name: body
+        label: 正文（可视化排版：标题/加粗/列表/引用/分割线/链接/插图）
+        type: rich-text
+        options:
+          format: markdown
+          switcher: true
+          media: images
+          extensions: [png, jpg, jpeg, webp, gif, svg]
+          rename: safe
+          maxsize: 10MB
+          snippets:
+            - label: 提示框
+              source: |
+                > [!TIP]
+                > 在这里写提示内容。
+            - label: 分割线
+              source: |
+                ---
