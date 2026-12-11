@@ -12,7 +12,7 @@
     '#edit-bar button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:8px 16px;cursor:pointer;background:#f49ac1;color:#fff}' +
     '#edit-bar button.ghost{background:#fff;color:#3d4a63;border:1px solid #e8dfd2}' +
     '#edit-bar .hint{font-size:.85rem;color:#7a8699;padding:0 4px}' +
-    'body.editing [data-edit-site],body.editing [data-edit-work]{outline:2px dashed #f49ac1;outline-offset:3px;border-radius:6px;cursor:text;min-width:20px}' +
+    'body.editing [data-edit-site],body.editing [data-edit-work],body.editing [data-edit-post]{outline:2px dashed #f49ac1;outline-offset:3px;border-radius:6px;cursor:text;min-width:20px}' +
     'body.editing [data-edit-site-image],body.editing [data-edit-work-image]{outline:3px dashed #7ec3e8;outline-offset:3px;cursor:pointer}' +
     'body.editing [data-edit-md]{outline:2px dashed #7ec3e8;outline-offset:6px;cursor:pointer}' +
     'body.editing [data-edit-md]:hover{background:rgba(126,195,232,.06)}' +
@@ -22,6 +22,11 @@
     '.add-card .plus{font-size:2.4rem;line-height:1}' +
     '.add-tag{display:none}' +
     'body.editing .add-tag{display:inline-flex;align-items:center;border:2px dashed #f49ac1;color:#e56b9f;background:rgba(244,154,193,.07);border-radius:999px;padding:2px 12px;font-weight:700;cursor:pointer;font-family:inherit}' +
+    '.del-btn{display:none}' +
+    'body.editing .del-btn{display:flex;position:absolute;top:10px;right:10px;z-index:5;width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:#e56b9f;color:#fff;font-size:1rem;font-weight:900;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 14px rgba(229,107,159,.45)}' +
+    'body.editing .del-btn:hover{background:#d14d85}' +
+    '.tag-x{display:none}' +
+    'body.editing .tag-x{display:inline;margin-left:5px;color:#e56b9f;font-weight:900;cursor:pointer}' +
     '#md-modal{position:fixed;inset:0;z-index:10000;background:rgba(61,74,99,.45);display:flex;align-items:center;justify-content:center;padding:18px}' +
     '#md-box{background:#fdfaf4;border-radius:20px;max-width:1100px;width:100%;max-height:92vh;overflow:auto;padding:22px;font-family:"Noto Sans SC",sans-serif;color:#3d4a63}' +
     '#md-box textarea{width:100%;min-height:320px;font-family:ui-monospace,Consolas,monospace;font-size:.95rem;line-height:1.7;padding:12px;border:1px solid #e8dfd2;border-radius:12px;background:#fffdf8}' +
@@ -246,6 +251,74 @@
   document.querySelectorAll('[data-add-tags-site]').forEach(function (c) { addTagButton(c, 'site', c.dataset.addTagsSite); });
   document.querySelectorAll('[data-add-tags-work]').forEach(function (c) { addTagButton(c, 'work', c.dataset.addTagsWork); });
   document.querySelectorAll('[data-add-tags-post]').forEach(function (c) { addTagButton(c, 'post', c.dataset.addTagsPost); });
+
+
+  // 删除：作品/手账卡片右上角 ×，标签上的 ×，仅编辑状态显示
+  function deleteFile(path, label, el) {
+    if (!confirm('确定删除' + label + '吗？删掉后约 1–2 分钟网站更新，此操作不可撤销。')) return;
+    hint.textContent = '删除中……';
+    getFile(path).then(function (f) {
+      return gh('/contents/' + path, { method: 'DELETE', body: JSON.stringify({ message: 'delete (inline): ' + path, sha: f.sha, branch: 'main' }) });
+    }).then(function () {
+      if (el) el.style.opacity = '.35';
+      hint.textContent = '已删除，约 1–2 分钟后刷新生效';
+    }).catch(function (err) { hint.textContent = '删除失败：' + err.message; });
+  }
+  document.querySelectorAll('.work-card,.post-card').forEach(function (card) {
+    var isWork = card.classList.contains('work-card');
+    var marker = card.querySelector(isWork ? '[data-edit-work]' : '[data-edit-post]');
+    if (!marker) return;
+    var slug = (isWork ? marker.dataset.editWork : marker.dataset.editPost).split(':')[0];
+    var titleEl = card.querySelector('h3');
+    card.style.position = 'relative';
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'del-btn'; b.textContent = '✕';
+    b.title = isWork ? '删除这个作品' : '删除这篇手账';
+    b.onclick = function (e) {
+      e.preventDefault(); e.stopPropagation();
+      deleteFile((isWork ? 'src/content/works/' : 'src/content/blog/') + slug + '.md',
+        (isWork ? '作品「' : '手账「') + (titleEl ? titleEl.innerText.trim() : slug) + '」', card);
+    };
+    card.appendChild(b);
+  });
+  function removeTag(container, kind, key, tag, chip) {
+    if (!confirm('删除标签「' + tag + '」吗？')) return;
+    chip.style.opacity = '.35';
+    hint.textContent = '删除标签中……';
+    var job;
+    if (kind === 'site') {
+      job = getFile('src/data/site.json').then(function (f) {
+        var data = JSON.parse(b64decode(f.content));
+        data[key] = (data[key] || []).filter(function (t) { return t !== tag; });
+        return putFile('src/data/site.json', b64encode(JSON.stringify(data, null, 2) + '\n'), 'remove tag (inline)', f.sha);
+      });
+    } else {
+      var path = (kind === 'work' ? 'src/content/works/' : 'src/content/blog/') + key + '.md';
+      job = getFile(path).then(function (f) {
+        var text = b64decode(f.content);
+        var m = text.match(/^tags: \[(.*)\]$/m);
+        var tags = m && m[1].trim() ? m[1].split(',').map(function (x) { return x.trim().replace(/^"|"$/g, ''); }) : [];
+        tags = tags.filter(function (t) { return t !== tag; });
+        var line = 'tags: [' + tags.map(function (t) { return JSON.stringify(t); }).join(', ') + ']';
+        text = m ? text.replace(/^tags: .*$/m, line) : text;
+        return putFile(path, b64encode(text), 'remove tag (inline)', f.sha);
+      });
+    }
+    job.then(function () { hint.textContent = '标签已删除，约 1–2 分钟后刷新生效'; })
+      .catch(function (err) { hint.textContent = '删除标签失败：' + err.message; });
+  }
+  [['[data-add-tags-site]', 'site', 'addTagsSite'], ['[data-add-tags-work]', 'work', 'addTagsWork'], ['[data-add-tags-post]', 'post', 'addTagsPost']]
+    .forEach(function (cfg) {
+      document.querySelectorAll(cfg[0]).forEach(function (container) {
+        container.querySelectorAll('.chip').forEach(function (chip) {
+          var tag = chip.textContent.trim().replace(/^#/, '');
+          var x = document.createElement('span');
+          x.className = 'tag-x'; x.textContent = '✕';
+          x.onclick = function (e) { e.preventDefault(); e.stopPropagation(); removeTag(container, cfg[1], container.dataset[cfg[2]], tag, chip); };
+          chip.appendChild(x);
+        });
+      });
+    });
 
   // Markdown 正文编辑弹窗
   function loadMarked() {
