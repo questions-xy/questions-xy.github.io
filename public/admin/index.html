@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>编辑模式 · Pichint 的手账小站</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+SC:wght@400;500;700;900&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+<style>
+:root{--paper:#fdfaf4;--ink:#3d4a63;--pink:#f49ac1;--pink-deep:#e56b9f;--blue:#7ec3e8;--line:#e8dfd2}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:"Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 18px 80px}
+h1{font-family:"ZCOOL KuaiLe",sans-serif;font-weight:400;font-size:2.2rem;margin:8px 0 4px}
+.sub{color:#7a8699;margin-bottom:20px}.sub a{color:var(--pink-deep)}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:18px;box-shadow:0 6px 24px rgba(61,74,99,.06)}
+label{display:block;font-weight:700;margin:14px 0 6px;font-size:.92rem}
+input[type=text],input[type=password],input[type=date],select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fffdf8;color:var(--ink)}
+textarea{min-height:90px;resize:vertical}textarea.md{min-height:380px;font-family:ui-monospace,Consolas,monospace;font-size:.95rem;line-height:1.7}
+button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:10px 20px;cursor:pointer;background:var(--pink);color:#fff}
+button:hover{background:var(--pink-deep)}button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}button.blue{background:var(--blue)}
+button.danger{background:#fff;color:#d9534f;border:1px solid #f0c9c7}button:disabled{opacity:.5;cursor:wait}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.grow{flex:1}
+.tabs{display:flex;gap:8px;margin:18px 0}.tabs button{background:#fff;color:var(--ink);border:1px solid var(--line)}.tabs button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.item{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:14px;margin-bottom:10px;background:#fffdf8}
+.item img{width:96px;height:64px;object-fit:cover;border-radius:10px;background:#eee}
+.item .t{font-weight:900}.item .d{color:#7a8699;font-size:.88rem}
+.checks{display:flex;gap:14px;flex-wrap:wrap}.checks label{font-weight:400;margin:6px 0}
+.msg{padding:12px 16px;border-radius:12px;margin:14px 0;display:none}.msg.ok{display:block;background:#e7f6ec;color:#1e7a3c}.msg.err{display:block;background:#fdecec;color:#b3261e}
+.preview{border:1px dashed var(--line);border-radius:14px;padding:16px 20px;background:#fffdf8;line-height:1.8}
+.preview img{max-width:100%;border-radius:12px}.preview a{color:var(--pink-deep)}
+.hint{color:#7a8699;font-size:.88rem;line-height:1.7}.hidden{display:none}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>✏️ 编辑模式</h1>
+<div class="sub">只有持有密钥的你能保存。保存后约 1–2 分钟，<a href="/">pichhome.top</a> 自动更新。</div>
+<div id="msg" class="msg"></div>
+
+<div id="login" class="card hidden">
+  <label>GitHub 密钥（第一次粘贴，之后这台浏览器会记住）</label>
+  <input type="password" id="token" placeholder="github_pat_...">
+  <p class="hint">生成方法：GitHub 头像 → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token。Repository access 只选 <b>questions-xy.github.io</b>，Permissions 里 Contents 选 <b>Read and write</b>，过期时间选长一点。密钥只存在你这台浏览器里，不要发给任何人，也别在别人的电脑上粘贴。</p>
+  <div class="row"><button id="loginBtn">登录编辑模式</button></div>
+</div>
+
+<div id="app" class="hidden">
+  <div class="row"><span class="grow hint" id="who"></span><button class="ghost" id="logout">退出登录</button></div>
+  <div class="tabs">
+    <button id="tabWorks" class="on">作品集</button>
+    <button id="tabPosts">手账文章（Markdown）</button>
+  </div>
+
+  <section id="worksPane">
+    <div class="card">
+      <div class="row"><b class="grow">现有作品（点编辑修改）</b><button class="blue" id="newWork">＋ 新增作品</button></div>
+      <div id="workList" style="margin-top:14px"></div>
+    </div>
+    <div class="card hidden" id="workForm">
+      <b id="workFormTitle">编辑作品</b>
+      <label>标题 *</label><input type="text" id="wTitle">
+      <div class="grid2">
+        <div><label>主类别</label><select id="wCategory"><option>游戏</option><option>网页</option><option>影像</option><option>3D</option></select></div>
+        <div><label>状态</label><select id="wStatus"><option>开发中</option><option>可玩</option><option>学习作品</option><option>已完成</option></select></div>
+      </div>
+      <label>也属于这些类别（筛选时能找到）</label>
+      <div class="checks" id="wCats"></div>
+      <label>封面图</label>
+      <div class="row"><input type="text" id="wCover" class="grow" placeholder="/images/xxx.webp"><label style="margin:0"><input type="file" id="wCoverFile" accept="image/*" class="hidden"><button type="button" class="ghost" id="wCoverBtn">上传图片</button></label></div>
+      <img id="wCoverPreview" style="max-width:320px;border-radius:12px;margin-top:10px">
+      <label>封面说明（给看不见图片的人）</label><input type="text" id="wCoverAlt">
+      <label>介绍</label><textarea id="wDesc"></textarea>
+      <div class="grid2">
+        <div><label>标签（逗号分隔）</label><input type="text" id="wTags"></div>
+        <div><label>年份</label><input type="text" id="wYear"></div>
+      </div>
+      <div class="grid2">
+        <div><label>链接（可选）</label><input type="text" id="wLink" placeholder="https:// 或 /pelican/"></div>
+        <div><label>链接按钮文字</label><input type="text" id="wLinkLabel"></div>
+      </div>
+      <label>备注（可选）</label><input type="text" id="wNote">
+      <div class="checks"><label><input type="checkbox" id="wFeatured" checked> 在首页展示</label></div>
+      <div class="row" style="margin-top:16px">
+        <button id="saveWork">保存作品</button>
+        <button class="ghost" id="cancelWork">取消</button>
+        <span class="grow"></span>
+        <button class="danger hidden" id="deleteWork">删除这个作品</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="postsPane" class="hidden">
+    <div class="card">
+      <div class="row"><b class="grow">现有文章</b><button class="blue" id="newPost">＋ 写新文章</button></div>
+      <div id="postList" style="margin-top:14px"></div>
+    </div>
+    <div class="card hidden" id="postForm">
+      <b id="postFormTitle">编辑文章</b>
+      <label>标题 *</label><input type="text" id="pTitle">
+      <label>摘要</label><input type="text" id="pDesc">
+      <div class="grid2">
+        <div><label>发布日期</label><input type="date" id="pDate"></div>
+        <div><label>分类</label><select id="pCategory"><option>随记</option><option>游戏开发</option><option>创作方法</option></select></div>
+      </div>
+      <label>标签（逗号分隔）</label><input type="text" id="pTags">
+      <label>文件名（网址的一部分，英文小写加连字符）</label><input type="text" id="pSlug" placeholder="my-new-post">
+      <label>正文（Markdown）</label>
+      <div class="row" style="margin-bottom:8px">
+        <button type="button" class="ghost" id="insertImgBtn">插入图片</button>
+        <input type="file" id="insertImgFile" accept="image/*" class="hidden">
+        <span class="hint">支持 ## 标题、**加粗**、- 列表、[链接](网址)、![图片](地址) 等 Markdown 语法</span>
+      </div>
+      <textarea class="md" id="pBody" placeholder="## 小标题&#10;&#10;正文写在这里……"></textarea>
+      <label>预览（Markdown 渲染效果）</label>
+      <div class="preview" id="pPreview"></div>
+      <div class="checks"><label><input type="checkbox" id="pDraft"> 草稿（不在网站上显示）</label></div>
+      <div class="row" style="margin-top:16px">
+        <button id="savePost">保存文章</button>
+        <button class="ghost" id="cancelPost">取消</button>
+        <span class="grow"></span>
+        <button class="danger hidden" id="deletePost">删除这篇文章</button>
+      </div>
+    </div>
+  </section>
+</div>
+</div>
+
+<script>
+const OWNER='questions-xy', REPO='questions-xy.github.io', BRANCH='main';
+const API='https://api.github.com/repos/'+OWNER+'/'+REPO;
+let token=localStorage.getItem('pichhome_token')||'';
+let works=[], worksSha=null, editingWork=-1;
+let posts=[], editingPost=null; // {path, sha}
+const $=id=>document.getElementById(id);
+function msg(text,ok){const m=$('msg');m.textContent=text;m.className='msg '+(ok?'ok':'err');window.scrollTo({top:0,behavior:'smooth'});}
+function b64encode(str){return btoa(String.fromCharCode(...new TextEncoder().encode(str)));}
+function b64decode(b64){const bin=atob(b64.replace(/\n/g,''));return new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)));}
+async function gh(path,opts={}){
+  const r=await fetch(API+path,{...opts,headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','Content-Type':'application/json',...(opts.headers||{})}});
+  if(!r.ok){let t='';try{t=(await r.json()).message||''}catch(e){} throw new Error('GitHub 返回 '+r.status+(t?'：'+t:''));}
+  return r.status===204?null:r.json();
+}
+async function getFile(path){return gh('/contents/'+path+'?ref='+BRANCH);}
+async function putFile(path,contentB64,message,sha){
+  const body={message,content:contentB64,branch:BRANCH}; if(sha)body.sha=sha;
+  return gh('/contents/'+path,{method:'PUT',body:JSON.stringify(body)});
+}
+async function uploadImage(file){
+  const ext=(file.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'')||'png';
+  const name='img-'+Date.now()+'.'+ext;
+  const buf=await file.arrayBuffer();
+  let bin='';const bytes=new Uint8Array(buf);for(let i=0;i<bytes.length;i+=0x8000){bin+=String.fromCharCode(...bytes.subarray(i,i+0x8000));}
+  await putFile('public/images/'+name,btoa(bin),'upload: '+name);
+  return '/images/'+name;
+}
+// ---------- 登录 ----------
+async function tryLogin(t){
+  token=t;
+  const repo=await gh('');
+  if(!repo.permissions||!repo.permissions.push) throw new Error('这个密钥没有这个仓库的写入权限，请检查生成时的设置');
+  localStorage.setItem('pichhome_token',token);
+  $('login').classList.add('hidden');$('app').classList.remove('hidden');
+  $('who').textContent='已登录：'+OWNER+'/'+REPO;
+  await loadWorks(); await loadPosts();
+}
+$('loginBtn').onclick=async()=>{const t=$('token').value.trim();if(!t)return msg('先粘贴密钥',false);
+  $('loginBtn').disabled=true;try{await tryLogin(t);msg('登录成功，可以开始编辑啦',true);}catch(e){msg('登录失败：'+e.message,false);}finally{$('loginBtn').disabled=false;}};
+$('logout').onclick=()=>{localStorage.removeItem('pichhome_token');location.reload();};
+// ---------- 标签页 ----------
+$('tabWorks').onclick=()=>{$('tabWorks').classList.add('on');$('tabPosts').classList.remove('on');$('worksPane').classList.remove('hidden');$('postsPane').classList.add('hidden');};
+$('tabPosts').onclick=()=>{$('tabPosts').classList.add('on');$('tabWorks').classList.remove('on');$('postsPane').classList.remove('hidden');$('worksPane').classList.add('hidden');};
+// ---------- 作品 ----------
+const CATS=['游戏','网页','影像','3D'];
+$('wCats').innerHTML=CATS.map(c=>'<label><input type="checkbox" value="'+c+'"> '+c+'</label>').join('');
+async function loadWorks(){
+  const f=await getFile('src/data/works.json');worksSha=f.sha;works=JSON.parse(b64decode(f.content));
+  $('workList').innerHTML=works.map((w,i)=>'<div class="item"><img src="'+(w.cover||'')+'" alt=""><div class="grow"><div class="t">'+escapeHtml(w.title)+'</div><div class="d">'+escapeHtml(w.category||'')+' · '+escapeHtml(w.status||'')+'</div></div><button class="ghost" data-edit="'+i+'">编辑</button></div>').join('')||'<p class="hint">还没有作品</p>';
+  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openWork(+b.dataset.edit));
+}
+function escapeHtml(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function openWork(i){
+  editingWork=i;const w=i>=0?works[i]:{title:'',category:'游戏',categories:['游戏'],status:'开发中',cover:'',coverAlt:'',description:'',tags:[],year:String(new Date().getFullYear()),featured:true,accent:'pink'};
+  $('workFormTitle').textContent=i>=0?'编辑作品':'新增作品';
+  $('wTitle').value=w.title||'';$('wCategory').value=w.category||'游戏';$('wStatus').value=w.status||'开发中';
+  document.querySelectorAll('#wCats input').forEach(c=>c.checked=(w.categories||[]).includes(c.value));
+  $('wCover').value=w.cover||'';$('wCoverPreview').src=w.cover||'';$('wCoverAlt').value=w.coverAlt||'';
+  $('wDesc').value=w.description||'';$('wTags').value=(w.tags||[]).join(', ');$('wYear').value=w.year||'';
+  $('wLink').value=w.link||'';$('wLinkLabel').value=w.linkLabel||'';$('wNote').value=w.note||'';
+  $('wFeatured').checked=w.featured!==false;
+  $('deleteWork').classList.toggle('hidden',i<0);
+  $('workForm').classList.remove('hidden');$('workForm').scrollIntoView({behavior:'smooth'});
+}
+$('newWork').onclick=()=>openWork(-1);
+$('cancelWork').onclick=()=>$('workForm').classList.add('hidden');
+$('wCoverBtn').onclick=()=>$('wCoverFile').click();
+$('wCoverFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{msg('封面上传中……',true);const url=await uploadImage(f);$('wCover').value=url;$('wCoverPreview').src=URL.createObjectURL(f);msg('封面已上传，保存作品后生效',true);}catch(err){msg('上传失败：'+err.message,false);}};
+async function saveWorks(message){
+  const f=await getFile('src/data/works.json'); // 拿最新 sha，避免冲突
+  await putFile('src/data/works.json',b64encode(JSON.stringify(works,null,2)+'\n'),message,f.sha);
+}
+$('saveWork').onclick=async()=>{
+  const title=$('wTitle').value.trim();if(!title)return msg('标题不能为空',false);
+  const cats=[...document.querySelectorAll('#wCats input:checked')].map(c=>c.value);
+  const main=$('wCategory').value;if(!cats.includes(main))cats.unshift(main);
+  const old=editingWork>=0?works[editingWork]:{};
+  const w={...old,title,category:main,categories:cats,status:$('wStatus').value,
+    cover:$('wCover').value.trim(),coverAlt:$('wCoverAlt').value.trim(),description:$('wDesc').value.trim(),
+    tags:$('wTags').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean),year:$('wYear').value.trim(),
+    featured:$('wFeatured').checked,accent:old.accent||'pink'};
+  const link=$('wLink').value.trim();if(link){w.link=link;w.linkLabel=$('wLinkLabel').value.trim()||'打开链接';}else{delete w.link;delete w.linkLabel;}
+  const note=$('wNote').value.trim();if(note)w.note=note;else delete w.note;
+  if(editingWork>=0)works[editingWork]=w;else works.unshift(w);
+  $('saveWork').disabled=true;
+  try{await saveWorks((editingWork>=0?'edit work: ':'add work: ')+title);await loadWorks();$('workForm').classList.add('hidden');msg('作品已保存，约 1–2 分钟后网站更新',true);}
+  catch(e){msg('保存失败：'+e.message,false);}finally{$('saveWork').disabled=false;}
+};
+$('deleteWork').onclick=async()=>{if(editingWork<0)return;
+  if(!confirm('确定删除「'+works[editingWork].title+'」吗？'))return;
+  works.splice(editingWork,1);
+  try{await saveWorks('delete work');await loadWorks();$('workForm').classList.add('hidden');msg('作品已删除，约 1–2 分钟后网站更新',true);}
+  catch(e){msg('删除失败：'+e.message,false);}};
+// ---------- 文章 ----------
+async function loadPosts(){
+  const list=await gh('/contents/src/content/blog?ref='+BRANCH);
+  posts=list.filter(f=>f.name.endsWith('.md'));
+  $('postList').innerHTML=posts.map((p,i)=>'<div class="item"><div class="grow"><div class="t">'+escapeHtml(p.name.replace(/\.md$/,''))+'</div><div class="d">src/content/blog/'+escapeHtml(p.name)+'</div></div><button class="ghost" data-post="'+i+'">编辑</button></div>').join('')||'<p class="hint">还没有文章</p>';
+  document.querySelectorAll('[data-post]').forEach(b=>b.onclick=()=>openPost(posts[+b.dataset.post]));
+}
+function parseFrontmatter(text){
+  const m=text.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+  if(!m)return{meta:{},body:text};
+  const meta={};
+  m[1].split('\n').forEach(line=>{const i=line.indexOf(':');if(i>0)meta[line.slice(0,i).trim()]=line.slice(i+1).trim();});
+  return{meta,body:m[2]};
+}
+function unquote(s){return (s||'').replace(/^"|"$/g,'');}
+async function openPost(p){
+  const f=await getFile(p.path);const{meta,body}=parseFrontmatter(b64decode(f.content));
+  editingPost={path:p.path,sha:f.sha};
+  $('postFormTitle').textContent='编辑文章';
+  $('pTitle').value=unquote(meta.title);$('pDesc').value=unquote(meta.description);
+  $('pDate').value=(meta.pubDate||'').slice(0,10)||new Date().toISOString().slice(0,10);
+  $('pCategory').value=unquote(meta.category)||'随记';
+  $('pTags').value=(meta.tags||'').replace(/[\[\]"]/g,'');
+  $('pSlug').value=p.name.replace(/\.md$/,'');$('pSlug').disabled=true;
+  $('pBody').value=body.replace(/^\n+/,'');$('pDraft').checked=meta.draft==='true';
+  $('deletePost').classList.remove('hidden');
+  $('postForm').classList.remove('hidden');renderPreview();$('postForm').scrollIntoView({behavior:'smooth'});
+}
+$('newPost').onclick=()=>{
+  editingPost=null;$('postFormTitle').textContent='写新文章';
+  $('pTitle').value='';$('pDesc').value='';$('pDate').value=new Date().toISOString().slice(0,10);
+  $('pCategory').value='随记';$('pTags').value='';$('pSlug').value='';$('pSlug').disabled=false;
+  $('pBody').value='';$('pDraft').checked=false;$('deletePost').classList.add('hidden');
+  $('postForm').classList.remove('hidden');renderPreview();$('postForm').scrollIntoView({behavior:'smooth'});
+};
+$('cancelPost').onclick=()=>$('postForm').classList.add('hidden');
+function renderPreview(){
+  const md=$('pBody').value;
+  $('pPreview').innerHTML=window.marked?marked.parse(md):'<pre>'+escapeHtml(md)+'</pre>';
+}
+$('pBody').addEventListener('input',renderPreview);
+$('insertImgBtn').onclick=()=>$('insertImgFile').click();
+$('insertImgFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{msg('图片上传中……',true);const url=await uploadImage(f);
+    const ta=$('pBody');const ins='\n![]('+url+')\n';
+    ta.value=ta.value.slice(0,ta.selectionStart)+ins+ta.value.slice(ta.selectionStart);
+    renderPreview();msg('图片已插入正文，保存文章后生效',true);}catch(err){msg('上传失败：'+err.message,false);}};
+$('savePost').onclick=async()=>{
+  const title=$('pTitle').value.trim();if(!title)return msg('标题不能为空',false);
+  let slug=$('pSlug').value.trim().toLowerCase().replace(/[^a-z0-9-]/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
+  if(!editingPost&&!slug)slug='post-'+Date.now();
+  const tags=$('pTags').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean);
+  const fm=['---',
+    'title: '+JSON.stringify(title),
+    'description: '+JSON.stringify($('pDesc').value.trim()||title),
+    'pubDate: '+($('pDate').value||new Date().toISOString().slice(0,10)),
+    'tags: ['+tags.map(t=>JSON.stringify(t)).join(', ')+']',
+    'category: '+JSON.stringify($('pCategory').value)];
+  if($('pDraft').checked)fm.push('draft: true');
+  fm.push('---','');
+  const content=fm.join('\n')+$('pBody').value.trim()+'\n';
+  const path=editingPost?editingPost.path:'src/content/blog/'+slug+'.md';
+  $('savePost').disabled=true;
+  try{
+    let sha=null;
+    if(editingPost){sha=(await getFile(path)).sha;}
+    await putFile(path,b64encode(content),(editingPost?'edit post: ':'add post: ')+title,sha);
+    await loadPosts();$('postForm').classList.add('hidden');msg('文章已保存，约 1–2 分钟后网站更新',true);
+  }catch(e){msg('保存失败：'+e.message,false);}finally{$('savePost').disabled=false;}
+};
+$('deletePost').onclick=async()=>{if(!editingPost)return;
+  if(!confirm('确定删除这篇文章吗？'))return;
+  try{const f=await getFile(editingPost.path);
+    await gh('/contents/'+editingPost.path,{method:'DELETE',body:JSON.stringify({message:'delete post',sha:f.sha,branch:BRANCH})});
+    await loadPosts();$('postForm').classList.add('hidden');msg('文章已删除，约 1–2 分钟后网站更新',true);
+  }catch(e){msg('删除失败：'+e.message,false);}};
+// ---------- 启动 ----------
+if(token){tryLogin(token).catch(()=>{$('login').classList.remove('hidden');});}
+else{$('login').classList.remove('hidden');}
+</script>
+</body>
+</html>
