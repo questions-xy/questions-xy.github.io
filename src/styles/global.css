@@ -1409,3 +1409,6 @@ dialog.capsule-dialog::backdrop {
     transition-duration: 0.01ms !important;
   }
 }
+
+.prose video{width:100%;border-radius:14px;margin:16px 0;background:#000}
+.work-cover{display:block}

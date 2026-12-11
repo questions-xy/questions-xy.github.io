@@ -20,14 +20,15 @@ const statusTone: Record<string, string> = {
   data-category={work.category}
   data-categories={work.categories.join(',')}
 >
-  <div class="work-cover">
+  <a class="work-cover" href={`/works/${work.slug}/`}>
     <img src={work.cover} alt={work.coverAlt} width="1280" height="853" loading="lazy" />
-  </div>
+  </a>
   <div class="work-body">
     <span class={`status-chip ${statusTone[work.status] ?? 'pink'}`}>{work.status}</span>
-    <h3>{work.title}</h3>
+    <h3><a href={`/works/${work.slug}/`} style="color:inherit;text-decoration:none">{work.title}</a></h3>
     <p>{work.description}</p>
     {work.note && <p class="note">{work.note}</p>}
+    <p><a href={`/works/${work.slug}/`} style="color:var(--pink-deep);font-weight:700;text-decoration:none">查看详情 →</a></p>
     {(work.link || work.link2) && (
       <div class="work-links">
         {work.link && <a class="work-link" href={work.link}>{work.linkLabel ?? '查看作品'}</a>}

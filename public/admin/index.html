@@ -82,7 +82,19 @@ button.danger{background:#fff;color:#d9534f;border:1px solid #f0c9c7}button:disa
         <div><label>链接按钮文字</label><input type="text" id="wLinkLabel"></div>
       </div>
       <label>备注（可选）</label><input type="text" id="wNote">
+      <label>文件名（网址 /works/文件名/，英文小写加连字符）</label><input type="text" id="wSlug" placeholder="my-work">
       <div class="checks"><label><input type="checkbox" id="wFeatured" checked> 在首页展示</label></div>
+      <label>详情页主要内容（Markdown，点进作品后看到的）</label>
+      <div class="row" style="margin-bottom:8px">
+        <button type="button" class="ghost" id="wInsertImgBtn">插入图片</button>
+        <input type="file" id="wInsertImgFile" accept="image/*" class="hidden">
+        <button type="button" class="ghost" id="wInsertVideoBtn">插入视频</button>
+        <input type="file" id="wInsertVideoFile" accept="video/*" class="hidden">
+        <span class="hint">图片、视频、链接、标题、列表都用 Markdown 写；视频也可以粘贴网址插入</span>
+      </div>
+      <textarea class="md" id="wBody" placeholder="## 制作说明&#10;&#10;正文、图片、视频都放这里……"></textarea>
+      <label>详情预览（Markdown 渲染效果）</label>
+      <div class="preview" id="wPreview"></div>
       <div class="row" style="margin-top:16px">
         <button id="saveWork">保存作品</button>
         <button class="ghost" id="cancelWork">取消</button>
@@ -175,54 +187,106 @@ $('tabPosts').onclick=()=>{$('tabPosts').classList.add('on');$('tabWorks').class
 // ---------- 作品 ----------
 const CATS=['游戏','网页','影像','3D'];
 $('wCats').innerHTML=CATS.map(c=>'<label><input type="checkbox" value="'+c+'"> '+c+'</label>').join('');
+let workFiles=[];
 async function loadWorks(){
-  const f=await getFile('src/data/works.json');worksSha=f.sha;works=JSON.parse(b64decode(f.content));
-  $('workList').innerHTML=works.map((w,i)=>'<div class="item"><img src="'+(w.cover||'')+'" alt=""><div class="grow"><div class="t">'+escapeHtml(w.title)+'</div><div class="d">'+escapeHtml(w.category||'')+' · '+escapeHtml(w.status||'')+'</div></div><button class="ghost" data-edit="'+i+'">编辑</button></div>').join('')||'<p class="hint">还没有作品</p>';
-  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openWork(+b.dataset.edit));
+  const list=await gh('/contents/src/content/works?ref='+BRANCH);
+  workFiles=list.filter(f=>f.name.endsWith('.md'));
+  const items=[];
+  for(const f of workFiles){
+    const file=await getFile(f.path);const{meta}=parseFrontmatter(b64decode(file.content));
+    items.push({file:f,title:unquote(meta.title)||f.name,cover:unquote(meta.cover),category:unquote(meta.category),status:unquote(meta.status),order:+meta.order||99});
+  }
+  items.sort((a,b)=>a.order-b.order);workFiles=items;
+  $('workList').innerHTML=items.map((w,i)=>'<div class="item"><img src="'+escapeHtml(w.cover)+'" alt=""><div class="grow"><div class="t">'+escapeHtml(w.title)+'</div><div class="d">'+escapeHtml(w.category)+' · '+escapeHtml(w.status)+'</div></div><button class="ghost" data-edit="'+i+'">编辑</button></div>').join('')||'<p class="hint">还没有作品</p>';
+  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openWork(workFiles[+b.dataset.edit].file));
 }
 function escapeHtml(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function openWork(i){
-  editingWork=i;const w=i>=0?works[i]:{title:'',category:'游戏',categories:['游戏'],status:'开发中',cover:'',coverAlt:'',description:'',tags:[],year:String(new Date().getFullYear()),featured:true,accent:'pink'};
-  $('workFormTitle').textContent=i>=0?'编辑作品':'新增作品';
-  $('wTitle').value=w.title||'';$('wCategory').value=w.category||'游戏';$('wStatus').value=w.status||'开发中';
-  document.querySelectorAll('#wCats input').forEach(c=>c.checked=(w.categories||[]).includes(c.value));
-  $('wCover').value=w.cover||'';$('wCoverPreview').src=w.cover||'';$('wCoverAlt').value=w.coverAlt||'';
-  $('wDesc').value=w.description||'';$('wTags').value=(w.tags||[]).join(', ');$('wYear').value=w.year||'';
-  $('wLink').value=w.link||'';$('wLinkLabel').value=w.linkLabel||'';$('wNote').value=w.note||'';
-  $('wFeatured').checked=w.featured!==false;
-  $('deleteWork').classList.toggle('hidden',i<0);
-  $('workForm').classList.remove('hidden');$('workForm').scrollIntoView({behavior:'smooth'});
+function renderWorkPreview(){$('wPreview').innerHTML=window.marked?marked.parse($('wBody').value):'<pre>'+escapeHtml($('wBody').value)+'</pre>';}
+async function openWork(f){
+  if(!f){
+    editingWork=null;$('workFormTitle').textContent='新增作品';
+    $('wTitle').value='';$('wCategory').value='游戏';$('wStatus').value='开发中';
+    document.querySelectorAll('#wCats input').forEach(c=>c.checked=c.value==='游戏');
+    $('wCover').value='';$('wCoverPreview').src='';$('wCoverAlt').value='';$('wDesc').value='';
+    $('wTags').value='';$('wYear').value=new Date().getFullYear();$('wLink').value='';$('wLinkLabel').value='';$('wNote').value='';
+    $('wSlug').value='';$('wSlug').disabled=false;$('wFeatured').checked=true;$('wBody').value='';
+    $('deleteWork').classList.add('hidden');
+  }else{
+    const file=await getFile(f.path);const{meta,body}=parseFrontmatter(b64decode(file.content));
+    editingWork={path:f.path};
+    $('workFormTitle').textContent='编辑作品';
+    $('wTitle').value=unquote(meta.title);$('wCategory').value=unquote(meta.category)||'游戏';$('wStatus').value=unquote(meta.status)||'开发中';
+    const cats=(meta.categories||'').replace(/[\[\]"]/g,'').split(',').map(x=>x.trim());
+    document.querySelectorAll('#wCats input').forEach(c=>c.checked=cats.includes(c.value));
+    $('wCover').value=unquote(meta.cover);$('wCoverPreview').src=unquote(meta.cover);$('wCoverAlt').value=unquote(meta.coverAlt);
+    $('wDesc').value=unquote(meta.description);$('wTags').value=(meta.tags||'').replace(/[\[\]"]/g,'');
+    $('wYear').value=unquote(meta.year);$('wLink').value=unquote(meta.link);$('wLinkLabel').value=unquote(meta.linkLabel);
+    $('wNote').value=unquote(meta.note);$('wSlug').value=f.name.replace(/\.md$/,'');$('wSlug').disabled=true;
+    $('wFeatured').checked=meta.featured!=='false';$('wBody').value=body.replace(/^\n+/,'');
+    $('deleteWork').classList.remove('hidden');
+    editingWork.meta=meta;
+  }
+  $('workForm').classList.remove('hidden');renderWorkPreview();$('workForm').scrollIntoView({behavior:'smooth'});
 }
-$('newWork').onclick=()=>openWork(-1);
+$('newWork').onclick=()=>openWork(null);
 $('cancelWork').onclick=()=>$('workForm').classList.add('hidden');
+$('wBody').addEventListener('input',renderWorkPreview);
 $('wCoverBtn').onclick=()=>$('wCoverFile').click();
 $('wCoverFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
   try{msg('封面上传中……',true);const url=await uploadImage(f);$('wCover').value=url;$('wCoverPreview').src=URL.createObjectURL(f);msg('封面已上传，保存作品后生效',true);}catch(err){msg('上传失败：'+err.message,false);}};
-async function saveWorks(message){
-  const f=await getFile('src/data/works.json'); // 拿最新 sha，避免冲突
-  await putFile('src/data/works.json',b64encode(JSON.stringify(works,null,2)+'\n'),message,f.sha);
-}
+function insertIntoBody(text){const ta=$('wBody');ta.value=ta.value.slice(0,ta.selectionStart)+text+ta.value.slice(ta.selectionStart);renderWorkPreview();}
+$('wInsertImgBtn').onclick=()=>$('wInsertImgFile').click();
+$('wInsertImgFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{msg('图片上传中……',true);const url=await uploadImage(f);insertIntoBody('\n![]('+url+')\n');msg('图片已插入详情，保存作品后生效',true);}catch(err){msg('上传失败：'+err.message,false);}};
+$('wInsertVideoBtn').onclick=()=>{
+  const url=prompt('粘贴视频网址插入；留空则从电脑上传视频文件（建议 50MB 以内）','');
+  if(url){insertIntoBody('\n<video controls src="'+url.trim()+'"></video>\n');}
+  else if(url===''){$('wInsertVideoFile').click();}
+};
+$('wInsertVideoFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  if(f.size>50*1024*1024)return msg('视频超过 50MB，请压缩后再传，或把视频放别处粘贴网址插入',false);
+  try{msg('视频上传中，可能要等一会儿……',true);const url=await uploadImage(f);insertIntoBody('\n<video controls src="'+url+'"></video>\n');msg('视频已插入详情，保存作品后生效',true);}catch(err){msg('上传失败：'+err.message,false);}};
 $('saveWork').onclick=async()=>{
   const title=$('wTitle').value.trim();if(!title)return msg('标题不能为空',false);
+  let slug=$('wSlug').value.trim().toLowerCase().replace(/[^a-z0-9-]/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
+  if(!editingWork&&!slug)slug='work-'+Date.now();
   const cats=[...document.querySelectorAll('#wCats input:checked')].map(c=>c.value);
   const main=$('wCategory').value;if(!cats.includes(main))cats.unshift(main);
-  const old=editingWork>=0?works[editingWork]:{};
-  const w={...old,title,category:main,categories:cats,status:$('wStatus').value,
-    cover:$('wCover').value.trim(),coverAlt:$('wCoverAlt').value.trim(),description:$('wDesc').value.trim(),
-    tags:$('wTags').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean),year:$('wYear').value.trim(),
-    featured:$('wFeatured').checked,accent:old.accent||'pink'};
-  const link=$('wLink').value.trim();if(link){w.link=link;w.linkLabel=$('wLinkLabel').value.trim()||'打开链接';}else{delete w.link;delete w.linkLabel;}
-  const note=$('wNote').value.trim();if(note)w.note=note;else delete w.note;
-  if(editingWork>=0)works[editingWork]=w;else works.unshift(w);
+  const tags=$('wTags').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean);
+  const old=editingWork?editingWork.meta:{};
+  const fm=['---',
+    'title: '+JSON.stringify(title),
+    'category: '+JSON.stringify(main),
+    'categories: ['+cats.map(c=>JSON.stringify(c)).join(', ')+']',
+    'status: '+JSON.stringify($('wStatus').value),
+    'cover: '+JSON.stringify($('wCover').value.trim()),
+    'coverAlt: '+JSON.stringify($('wCoverAlt').value.trim()),
+    'description: '+JSON.stringify($('wDesc').value.trim()),
+    'year: '+JSON.stringify($('wYear').value.trim()),
+    'tags: ['+tags.map(t=>JSON.stringify(t)).join(', ')+']',
+    'accent: '+JSON.stringify(unquote(old.accent)||'pink'),
+    'featured: '+($('wFeatured').checked?'true':'false'),
+    'order: '+(old.order||99)];
+  const note=$('wNote').value.trim();if(note)fm.push('note: '+JSON.stringify(note));
+  const link=$('wLink').value.trim();if(link){fm.push('link: '+JSON.stringify(link));fm.push('linkLabel: '+JSON.stringify($('wLinkLabel').value.trim()||'打开链接'));}
+  if(old.link2)fm.push('link2: '+old.link2);
+  if(old.link2Label)fm.push('link2Label: '+old.link2Label);
+  fm.push('---','');
+  const content=fm.join('\n')+$('wBody').value.trim()+'\n';
+  const path=editingWork?editingWork.path:'src/content/works/'+slug+'.md';
   $('saveWork').disabled=true;
-  try{await saveWorks((editingWork>=0?'edit work: ':'add work: ')+title);await loadWorks();$('workForm').classList.add('hidden');msg('作品已保存，约 1–2 分钟后网站更新',true);}
-  catch(e){msg('保存失败：'+e.message,false);}finally{$('saveWork').disabled=false;}
+  try{
+    let sha=null;if(editingWork)sha=(await getFile(path)).sha;
+    await putFile(path,b64encode(content),(editingWork?'edit work: ':'add work: ')+title,sha);
+    await loadWorks();$('workForm').classList.add('hidden');msg('作品已保存，约 1–2 分钟后网站更新',true);
+  }catch(e){msg('保存失败：'+e.message,false);}finally{$('saveWork').disabled=false;}
 };
-$('deleteWork').onclick=async()=>{if(editingWork<0)return;
-  if(!confirm('确定删除「'+works[editingWork].title+'」吗？'))return;
-  works.splice(editingWork,1);
-  try{await saveWorks('delete work');await loadWorks();$('workForm').classList.add('hidden');msg('作品已删除，约 1–2 分钟后网站更新',true);}
-  catch(e){msg('删除失败：'+e.message,false);}};
+$('deleteWork').onclick=async()=>{if(!editingWork)return;
+  if(!confirm('确定删除这个作品吗？'))return;
+  try{const f=await getFile(editingWork.path);
+    await gh('/contents/'+editingWork.path,{method:'DELETE',body:JSON.stringify({message:'delete work',sha:f.sha,branch:BRANCH})});
+    await loadWorks();$('workForm').classList.add('hidden');msg('作品已删除，约 1–2 分钟后网站更新',true);
+  }catch(e){msg('删除失败：'+e.message,false);}};
 // ---------- 文章 ----------
 async function loadPosts(){
   const list=await gh('/contents/src/content/blog?ref='+BRANCH);

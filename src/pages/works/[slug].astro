@@ -1,0 +1,45 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const works = await getCollection('works');
+  return works.map((work) => ({ params: { slug: work.id }, props: { work } }));
+}
+
+const { work } = Astro.props;
+const { Content } = await render(work);
+const d = work.data;
+const statusTone: Record<string, string> = {
+  开发中: 'yellow',
+  可玩: 'green',
+  已完成: 'green',
+  学习作品: 'blue',
+};
+---
+
+<BaseLayout title={d.title} description={d.description}>
+  <article>
+    <p><a href="/works/" style="color:var(--pink-deep);font-weight:700;text-decoration:none">← 回到作品集</a></p>
+    <section class="page-hero">
+      <span class={`status-chip ${statusTone[d.status] ?? 'pink'}`}>{d.status}</span>
+      <h1 class="page-title">{d.title}</h1>
+      <p class="page-lede">{d.description}</p>
+      <div class="tag-list">
+        {d.tags.map((tag) => <span class="chip">#{tag}</span>)}
+      </div>
+      {
+        (d.link || d.link2) && (
+          <div class="work-links" style="margin-top:16px">
+            {d.link && <a class="work-link" href={d.link}>{d.linkLabel ?? '查看作品'}</a>}
+            {d.link2 && <a class="work-link ghost" href={d.link2}>{d.link2Label ?? '制作说明'}</a>}
+          </div>
+        )
+      }
+    </section>
+    {d.cover && <img src={d.cover} alt={d.coverAlt} style="width:100%;border-radius:20px;margin:10px 0 24px" />}
+    <div class="card prose" style="padding:28px">
+      <Content />
+    </div>
+  </article>
+</BaseLayout>

@@ -1,0 +1,67 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import WorkCard from '../../components/WorkCard.astro';
+import { workCategories } from '../../data/site';
+const works = (await getCollection('works')).sort((a,b)=>a.data.order-b.data.order).map((w)=>({...w.data, slug:w.id}));
+---
+
+<BaseLayout title="作品" description="Pichint 的游戏、网站与影像作品，可以按类别筛选。">
+  <section class="page-hero">
+    <h1 class="page-title">作品集 <span class="en">works</span></h1>
+    <p class="page-lede">游戏、网页、影像和模型——都是亲手折腾出来的东西。</p>
+  </section>
+
+  <section class="toolbar plain" aria-label="作品筛选">
+    <div class="filter-row" role="group" aria-label="按类别筛选作品">
+      {
+        workCategories.map((cat) => (
+          <button
+            type="button"
+            class="filter-btn"
+            data-work-filter={cat}
+            aria-pressed={cat === '全部' ? 'true' : 'false'}
+          >
+            {cat}
+          </button>
+        ))
+      }
+    </div>
+    <p class="result-count" id="work-count" aria-live="polite"></p>
+  </section>
+
+  <div class="work-grid" id="work-grid">
+    {works.map((work) => <WorkCard work={work} />)}
+  </div>
+
+  <div class="card empty-state" id="work-empty" hidden>
+    <p>这个类别下还没有作品。</p>
+  </div>
+</BaseLayout>
+
+<script>
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-work-filter]')];
+  const cards = [...document.querySelectorAll<HTMLElement>('[data-work]')];
+  const countEl = document.getElementById('work-count');
+  const emptyEl = document.getElementById('work-empty');
+
+  function applyFilter(category: string) {
+    let visible = 0;
+    for (const card of cards) {
+      const cats = (card.dataset.categories || '').split(',');
+      const show = category === '全部' || cats.includes(category);
+      card.hidden = !show;
+      if (show) visible += 1;
+    }
+    if (countEl) countEl.textContent = `共 ${visible} 件作品`;
+    if (emptyEl) emptyEl.hidden = visible !== 0;
+  }
+
+  for (const btn of buttons) {
+    btn.addEventListener('click', () => {
+      for (const b of buttons) b.setAttribute('aria-pressed', String(b === btn));
+      applyFilter(btn.dataset.workFilter || '全部');
+    });
+  }
+  applyFilter('全部');
+</script>

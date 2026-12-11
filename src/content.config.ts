@@ -15,4 +15,27 @@ const blog = defineCollection({
   }),
 });
 
-export const collections = { blog };
+const works = defineCollection({
+  loader: glob({ pattern: '**/[^_]*.md', base: './src/content/works' }),
+  schema: z.object({
+    title: z.string(),
+    category: z.string().default('游戏'),
+    categories: z.array(z.string()).default([]),
+    cover: z.string().default(''),
+    coverAlt: z.string().default(''),
+    status: z.string().default('开发中'),
+    year: z.string().default(''),
+    description: z.string().default(''),
+    tags: z.array(z.string()).default([]),
+    accent: z.enum(['pink', 'blue', 'mint', 'peach']).default('pink'),
+    featured: z.boolean().default(true),
+    order: z.number().default(99),
+    note: z.string().optional(),
+    link: z.string().optional(),
+    linkLabel: z.string().optional(),
+    link2: z.string().optional(),
+    link2Label: z.string().optional(),
+  }),
+});
+
+export const collections = { blog, works };

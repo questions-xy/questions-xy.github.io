@@ -1,9 +1,8 @@
 // ============================================================
 // 站点资料集中放在这里，改文案时优先改这个文件。
-// 作品列表在 works.json，可通过 Pages CMS 网页编辑。
+// 作品在 src/content/works/*.md，可在站内 /admin/ 用 Markdown 编辑。
 // ============================================================
 
-import worksData from './works.json';
 
 export const site = {
   name: 'Pichint 的手账小站',
@@ -29,6 +28,7 @@ export const site = {
 };
 
 export interface Work {
+  slug?: string;
   title: string;
   category: string;
   categories: string[];
@@ -49,7 +49,6 @@ export interface Work {
 
 export const workCategories = ['全部', '游戏', '网页', '影像', '3D'];
 
-export const works = worksData as Work[];
 
 export const skills = [
   { name: '游戏开发', level: 80, note: '小镇建造游戏持续开发中' },
