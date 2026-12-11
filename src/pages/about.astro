@@ -4,11 +4,14 @@ import { site, skills, interests } from '../data/site';
 ---
 
 <BaseLayout title="关于" description="关于 Pichint：正在开发小镇建造游戏，也做网站和影像。">
-  <h1 class="page-title">关于我</h1>
-  <p class="page-lede">这一页是自我介绍，内容都可以慢慢补完。</p>
+  <section class="page-hero">
+    <p class="kicker">about me ✿</p>
+    <h1 class="page-title">关于我</h1>
+    <p class="page-lede">这一页是自我介绍，内容都可以慢慢补完。</p>
+  </section>
 
   <div class="about-grid">
-    <aside class="card identity-card" aria-label="身份卡">
+    <aside class="card identity-card tape" aria-label="身份卡">
       <div class="avatar" aria-hidden="true">P</div>
       <h2>{site.author}</h2>
       <p class="role">{site.identity.role}</p>
@@ -19,7 +22,7 @@ import { site, skills, interests } from '../data/site';
       </ul>
     </aside>
 
-    <div class="card about-main">
+    <div class="card about-main tape mint">
       <h2>你好，我是 Pichint</h2>
       <p>
         我正在开发一款小镇建造游戏，也用 AI 辅助做游戏、网站和影像作品。

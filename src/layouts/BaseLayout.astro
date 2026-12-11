@@ -13,18 +13,20 @@ const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site) : null;
 
 const nav = [
   { href: '/', label: '首页' },
-  { href: '/blog/', label: '博客' },
   { href: '/works/', label: '作品' },
+  { href: '/blog/', label: '手账记录' },
   { href: '/about/', label: '关于' },
 ];
 const currentPath = Astro.url.pathname;
+const isCurrent = (href: string) =>
+  href === '/' ? currentPath === '/' : currentPath.startsWith(href);
 
 // 确定性生成的花瓣参数，避免每次构建结果不同
-const petals = Array.from({ length: 16 }, (_, i) => ({
-  left: (i * 61) % 100,
-  delay: -((i * 7) % 18),
-  duration: 13 + ((i * 5) % 10),
-  size: 10 + ((i * 3) % 9),
+const petals = Array.from({ length: 18 }, (_, i) => ({
+  left: (i * 53 + 7) % 100,
+  delay: -((i * 7) % 20),
+  duration: 14 + ((i * 5) % 11),
+  size: 9 + ((i * 3) % 9),
 }));
 ---
 
@@ -41,6 +43,13 @@ const petals = Array.from({ length: 16 }, (_, i) => ({
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     {canonical && <meta property="og:url" content={canonical} />}
+    <meta property="og:image" content="/images/hero-window.webp" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Serif+SC:wght@700;900&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
     <a class="skip-link" href="#main">跳到主要内容</a>
@@ -56,32 +65,26 @@ const petals = Array.from({ length: 16 }, (_, i) => ({
       }
     </div>
 
-    <header class="site-header">
-      <div class="wrap">
-        <a class="brand" href="/">
-          <img src="/favicon.svg" alt="" width="30" height="30" />
-          {site.name}
+    <header class="site-header wrap">
+      <div class="nav-pill">
+        <a class="brand" href="/" aria-label="回到首页">
+          <span class="brand-logo" aria-hidden="true">P</span>
+          <span class="brand-name">Pichint</span>
+          <span class="brand-script">my planner</span>
         </a>
         <nav class="site-nav" aria-label="主导航">
           {
             nav.map((item) => (
               <a
                 href={item.href}
-                aria-current={
-                  item.href === '/'
-                    ? currentPath === '/'
-                      ? 'page'
-                      : undefined
-                    : currentPath.startsWith(item.href)
-                      ? 'page'
-                      : undefined
-                }
+                aria-current={isCurrent(item.href) ? 'page' : undefined}
               >
                 {item.label}
               </a>
             ))
           }
         </nav>
+        <span class="nav-date" id="nav-date">读取日期中…</span>
       </div>
     </header>
 
@@ -89,11 +92,28 @@ const petals = Array.from({ length: 16 }, (_, i) => ({
       <slot />
     </main>
 
-    <footer class="site-footer">
-      <div class="wrap">
-        <p>✿ {site.name} · 用 Astro 搭建，托管在 GitHub Pages</p>
-        <p>© {new Date().getFullYear()} {site.author} · 记录游戏、网站与影像的创作过程</p>
+    <footer class="site-footer wrap">
+      <div class="footer-pill">
+        <span class="foot-script">see you on the next page ✿</span>
+        <span>{site.name} · 用 Astro 搭建，托管在 GitHub Pages</span>
+        <span class="spacer"></span>
+        <span>© {new Date().getFullYear()} {site.author}</span>
       </div>
     </footer>
+
+    <script>
+      // 导航栏日期时间徽章：如「12月11日 周五 · 12:28」
+      const badge = document.getElementById('nav-date');
+      const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+      const updateBadge = () => {
+        if (!badge) return;
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        badge.textContent = `${now.getMonth() + 1}月${now.getDate()}日 ${weekdays[now.getDay()]} · ${hh}:${mm}`;
+      };
+      updateBadge();
+      setInterval(updateBadge, 20000);
+    </script>
   </body>
 </html>

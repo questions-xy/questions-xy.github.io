@@ -13,12 +13,15 @@ const formatDate = (d: Date) =>
 ---
 
 <BaseLayout title="博客" description="按时间线归档的全部文章，可以搜索和按分类、标签筛选。">
-  <h1 class="page-title">博客手账</h1>
-  <p class="page-lede">所有文章按时间贴在这条时间线上，可以搜索，也可以按分类和标签筛选。</p>
+  <section class="page-hero">
+    <p class="kicker">journal archive ✿</p>
+    <h1 class="page-title">手账记录</h1>
+    <p class="page-lede">所有文章按时间贴在这条时间线上，可以搜索，也可以按分类和标签筛选。</p>
+  </section>
 
-  <section class="card toolbar" aria-label="文章筛选">
+  <section class="card toolbar tape" aria-label="文章筛选">
     <label class="search-box">
-      <span aria-hidden="true">🔍</span>
+      <span class="search-icon" aria-hidden="true">⌕</span>
       <input
         id="post-search"
         type="search"
