@@ -16,10 +16,10 @@ const dateText = post.data.pubDate.toLocaleDateString('zh-CN', {
 <article class="card post-card tape">
   <div class="meta">
     <time datetime={post.data.pubDate.toISOString()}>{dateText}</time>
-    <span class="chip pink">{post.data.category}</span>
+    <span class="chip pink" data-edit-post={`${post.id}:category`}>{post.data.category}</span>
   </div>
-  <h3><a href={`/blog/${post.id}/`}>{post.data.title}</a></h3>
-  <p>{post.data.description}</p>
+  <h3 data-edit-post={`${post.id}:title`}><a href={`/blog/${post.id}/`}>{post.data.title}</a></h3>
+  <p data-edit-post={`${post.id}:description`}>{post.data.description}</p>
   {
     post.data.tags.length > 0 && (
       <div class="tag-list">

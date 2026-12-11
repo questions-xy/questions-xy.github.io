@@ -4,7 +4,7 @@
   if (!token) return;
   var API = 'https://api.github.com/repos/questions-xy/questions-xy.github.io';
   var editing = false;
-  var dirtySite = {}, dirtyWorks = {}; // slug -> {field:value}
+  var dirtySite = {}, dirtyWorks = {}, dirtyPosts = {}; // slug -> {field:value}
 
   var style = document.createElement('style');
   style.textContent =
@@ -71,7 +71,7 @@
     toggle.textContent = on ? '退出编辑' : '✏️ 编辑此页';
     saveBtn.style.display = on ? '' : 'none';
     hint.textContent = on ? '点文字直接改 · 点图片换图 · 点正文区域改 Markdown' : '';
-    document.querySelectorAll('[data-edit-site],[data-edit-work]').forEach(function (el) {
+    document.querySelectorAll('[data-edit-site],[data-edit-work],[data-edit-post]').forEach(function (el) {
       el.contentEditable = on ? 'true' : 'false';
       el.spellcheck = false;
     });
@@ -86,6 +86,11 @@
       var parts = el.dataset.editWork.split(':');
       dirtyWorks[parts[0]] = dirtyWorks[parts[0]] || {};
       dirtyWorks[parts[0]][parts[1]] = el.innerText.trim();
+    }
+    if (el.dataset && el.dataset.editPost) {
+      var pp = el.dataset.editPost.split(':');
+      dirtyPosts[pp[0]] = dirtyPosts[pp[0]] || {};
+      dirtyPosts[pp[0]][pp[1]] = el.innerText.trim();
     }
   });
   document.addEventListener('click', function (e) {
@@ -112,7 +117,7 @@
       return;
     }
     if (md && !e.target.closest('a')) { e.preventDefault(); openMdEditor(md.dataset.editMd); }
-    if (e.target.closest('[data-edit-work] a')) e.preventDefault();
+    if (e.target.closest('[data-edit-work] a') || e.target.closest('[data-edit-post] a')) e.preventDefault();
   }, true);
 
   function setPath(obj, path, value) {
@@ -141,10 +146,22 @@
         return putFile(path, b64encode(text), 'edit work (inline): ' + slug, f.sha);
       }));
     });
+    Object.keys(dirtyPosts).forEach(function (slug) {
+      var fields = dirtyPosts[slug], path = 'src/content/blog/' + slug + '.md';
+      jobs.push(getFile(path).then(function (f) {
+        var text = b64decode(f.content);
+        Object.keys(fields).forEach(function (field) {
+          var re = new RegExp('^' + field + ':.*$', 'm');
+          var line = field + ': ' + JSON.stringify(fields[field]);
+          text = re.test(text) ? text.replace(re, line) : text.replace(/^---\n/, '---\n' + line + '\n');
+        });
+        return putFile(path, b64encode(text), 'edit post (inline): ' + slug, f.sha);
+      }));
+    });
     if (!jobs.length) { hint.textContent = '还没有改动'; return; }
     saveBtn.disabled = true; hint.textContent = '保存中……';
     Promise.all(jobs).then(function () {
-      dirtySite = {}; dirtyWorks = {};
+      dirtySite = {}; dirtyWorks = {}; dirtyPosts = {};
       hint.textContent = '已保存，约 1–2 分钟后刷新生效';
     }).catch(function (err) { hint.textContent = '保存失败：' + err.message; })
       .finally(function () { saveBtn.disabled = false; });

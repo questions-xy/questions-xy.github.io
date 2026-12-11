@@ -26,7 +26,7 @@ const formatDate = (d: Date) =>
 <BaseLayout title={post.data.title} description={post.data.description}>
   <article class="card article tape">
     <div class="meta">
-      <span class="chip pink">{post.data.category}</span>
+      <span class="chip pink" data-edit-post={`${post.id}:category`}>{post.data.category}</span>
       <time datetime={post.data.pubDate.toISOString()}>
         发布于 {formatDate(post.data.pubDate)}
       </time>
@@ -38,7 +38,7 @@ const formatDate = (d: Date) =>
         )
       }
     </div>
-    <h1>{post.data.title}</h1>
+    <h1 data-edit-post={`${post.id}:title`}>{post.data.title}</h1>
     {
       post.data.tags.length > 0 && (
         <div class="tag-list">
