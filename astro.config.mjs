@@ -8,7 +8,7 @@ import { defineConfig } from 'astro/config';
 // 绑定自定义域名后，改成 'https://你的域名' 即可。
 // 在填好之前保持 undefined，本地开发和构建都不受影响。
 // ============================================================
-const SITE_URL = 'https://questions-xy.github.io';
+const SITE_URL = 'https://pichhome.top';
 
 export default defineConfig({
   site: SITE_URL,
