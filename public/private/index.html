@@ -4,311 +4,842 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>🔒 隐私收藏</title>
+<title>秘密空间 · 本地媒体库</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+SC:wght@400;500;700;900&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
 <style>
-:root{--paper:#fdfaf4;--ink:#3d4a63;--pink:#f49ac1;--pink-deep:#e56b9f;--blue:#7ec3e8;--line:#e8dfd2}
-*{box-sizing:border-box}
-body{margin:0;color:var(--ink);font-family:"Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
-background:var(--paper);background-image:radial-gradient(rgba(244,154,193,.16) 1.5px,transparent 1.6px),radial-gradient(rgba(126,195,232,.16) 1.5px,transparent 1.6px);background-size:26px 26px,26px 26px;background-position:0 0,13px 13px}
-.wrap{max-width:900px;margin:0 auto;padding:28px 18px 90px}
-h1{font-family:"ZCOOL KuaiLe",sans-serif;font-weight:400;font-size:2.3rem;margin:8px 0 4px}
-.script{font-family:"Caveat",cursive;color:var(--blue);font-size:1.4rem}
-.sub{color:#7a8699;margin-bottom:18px;line-height:1.7}.sub a{color:var(--pink-deep)}
-.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px;margin-bottom:18px;box-shadow:0 6px 24px rgba(61,74,99,.06)}
-label{display:block;font-weight:700;margin:14px 0 6px;font-size:.92rem}
-input[type=text],input[type=password],input[type=url],input[type=search],textarea{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fffdf8;color:var(--ink)}
-textarea{min-height:70px;resize:vertical}
-button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:10px 20px;cursor:pointer;background:var(--pink);color:#fff}
-button:hover{background:var(--pink-deep)}button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
-button.blue{background:var(--blue)}button.danger{background:#fff;color:#d9534f;border:1px solid #f0c9c7}
-button.small{padding:6px 14px;font-size:.88rem}button:disabled{opacity:.5;cursor:wait}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.grow{flex:1}
-.msg{padding:12px 16px;border-radius:12px;margin:14px 0;display:none;line-height:1.7}
-.msg.ok{display:block;background:#e7f6ec;color:#1e7a3c}.msg.err{display:block;background:#fdecec;color:#b3261e}
-.hint{color:#7a8699;font-size:.88rem;line-height:1.75}.hidden{display:none!important}
-.warn{background:#fff7e8;border:1px dashed #f0c36d;border-radius:14px;padding:14px 16px;line-height:1.8;font-size:.92rem;margin:14px 0}
-.item{display:flex;gap:16px;padding:16px;border:1px solid var(--line);border-radius:16px;margin-bottom:12px;background:#fffdf8}
-.item img{width:150px;height:104px;object-fit:cover;border-radius:12px;flex:none;background:#f3ece0}
-.item .t{font-weight:900;font-size:1.05rem;word-break:break-all}
-.item .t a{color:var(--ink);text-decoration:none}.item .t a:hover{color:var(--pink-deep)}
-.item .u{color:var(--pink-deep);font-size:.88rem;word-break:break-all}
-.item .n{color:#5b6a82;line-height:1.7;white-space:pre-wrap;word-break:break-word;margin-top:4px}
-.item .d{color:#9aa7ba;font-size:.82rem;margin-top:6px}
-.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
-.toolbar input{flex:1;min-width:180px}
-@media(max-width:640px){
- .wrap{padding:18px 12px 80px}h1{font-size:1.9rem}
- .item{flex-direction:column}.item img{width:100%;height:180px}
- input,textarea{font-size:16px}
- .toolbar button{padding:10px 14px}
-}
+:root{--cream:#fdf6ec;--paper:#fdfaf4;--paper-soft:#fff6e8;--ink:#3d4a63;--ink-soft:#5b6a84;--ink-faint:#8a97ad;--pink:#f49ac1;--pink-deep:#e56b9f;--pink-soft:#ffe3ee;--blue:#7ec3e8;--blue-deep:#3f8fc4;--blue-soft:#e1f1fb;--mint:#7fc8a9;--sticky:#fff0bd;--line:#e8dfd2;--shadow:0 10px 30px rgba(190,140,90,.14);--shadow-card:0 6px 22px rgba(190,140,90,.12)}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{font-family:"Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);min-height:100vh;background:radial-gradient(circle,rgba(226,96,143,.13) 1.2px,transparent 1.3px) 0 0/26px 26px,radial-gradient(900px 520px at 88% -6%,rgba(255,205,226,.55),transparent 65%),radial-gradient(820px 520px at -8% 12%,rgba(196,228,248,.6),transparent 65%),linear-gradient(180deg,#fff6ea 0%,var(--cream) 340px,#fdf3e3 100%);background-attachment:fixed}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3{font-family:"ZCOOL KuaiLe",sans-serif;font-weight:400;margin:0}
+.script{font-family:"Caveat",cursive;color:var(--blue-deep)}
+.hidden{display:none!important}
+/* ---------- 密码门 ---------- */
+.gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.gate-card{width:min(460px,100%);background:rgba(255,255,255,.88);border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow);padding:38px 34px;position:relative;text-align:center}
+.gate-card::before{content:"";position:absolute;top:-14px;left:50%;transform:translateX(-50%) rotate(-2deg);width:120px;height:28px;background:rgba(244,154,193,.45);border-radius:4px}
+.gate-card h1{font-size:2.2rem;margin:6px 0 2px}
+.gate-card .script{font-size:1.4rem}
+.gate-card p{color:var(--ink-soft);font-size:.92rem;line-height:1.7}
+.gate-steps{text-align:left;background:var(--paper-soft);border:1px dashed var(--line);border-radius:16px;padding:12px 16px;font-size:.88rem;color:var(--ink-soft);line-height:1.9;margin:14px 0}
+.btn{border:0;border-radius:999px;padding:10px 22px;font-weight:700;background:var(--pink);color:#fff;box-shadow:0 6px 16px rgba(229,107,159,.3);transition:.15s}
+.btn:hover{background:var(--pink-deep)}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.btn.blue{background:var(--blue);box-shadow:0 6px 16px rgba(63,143,196,.28)}
+.btn.blue:hover{background:var(--blue-deep)}
+.btn.danger{background:#e05252;box-shadow:none}
+.btn.small{padding:6px 14px;font-size:.85rem}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.field{width:100%;border:1px solid var(--line);border-radius:14px;padding:11px 14px;background:#fff;margin:6px 0;outline:none}
+.field:focus{border-color:var(--pink);box-shadow:0 0 0 3px var(--pink-soft)}
+.err{color:#d33;font-size:.88rem;min-height:1.2em}
+.warn{background:var(--sticky);border-radius:14px;padding:10px 14px;font-size:.86rem;color:#7a6414;margin:12px 0;text-align:left;line-height:1.7}
+/* ---------- 主界面 ---------- */
+.topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 20px;background:rgba(253,250,244,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.topbar h1{font-size:1.5rem;white-space:nowrap}
+.topbar .script{font-size:1.15rem}
+.tabs{display:flex;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px}
+.tabs button{border:0;background:transparent;border-radius:999px;padding:7px 18px;font-weight:700;color:var(--ink-soft)}
+.tabs button.on{background:var(--pink);color:#fff}
+.search{flex:1;min-width:160px;max-width:420px;border:1px solid var(--line);border-radius:999px;padding:9px 16px;background:#fff;outline:none}
+.search:focus{border-color:var(--pink);box-shadow:0 0 0 3px var(--pink-soft)}
+.top-actions{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.save-state{font-size:.82rem;color:var(--ink-faint)}
+.layout{display:flex;align-items:flex-start;max-width:1600px;margin:0 auto}
+.sidebar{width:250px;flex:none;position:sticky;top:65px;max-height:calc(100vh - 65px);overflow-y:auto;padding:18px 8px 30px 18px}
+.side-title{font-family:"ZCOOL KuaiLe",sans-serif;font-size:1.05rem;margin:18px 6px 8px;display:flex;align-items:center;gap:6px}
+.side-title:first-child{margin-top:0}
+.side-title .script{font-size:1rem}
+.side-item{display:flex;align-items:center;gap:7px;width:100%;text-align:left;border:0;background:transparent;border-radius:12px;padding:7px 10px;font-size:.92rem;color:var(--ink-soft)}
+.side-item:hover{background:#fff}
+.side-item.on{background:var(--pink-soft);color:var(--pink-deep);font-weight:700}
+.side-item .cnt{margin-left:auto;font-size:.78rem;background:#fff;border:1px solid var(--line);border-radius:999px;padding:0 8px;color:var(--ink-faint)}
+.side-item.on .cnt{background:#fff;border-color:var(--pink)}
+.side-item .ops{display:none;gap:2px}
+.side-item:hover .ops{display:flex}
+.side-item .ops span{font-size:.8rem;padding:0 3px}
+.tag-cloud{display:flex;flex-wrap:wrap;gap:6px;padding:2px 6px}
+.tag-chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 11px;font-size:.82rem;color:var(--ink-soft)}
+.tag-chip.on{background:var(--blue-soft);border-color:var(--blue);color:var(--blue-deep);font-weight:700}
+.main{flex:1;min-width:0;padding:18px 20px 90px}
+.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.toolbar .crumb{font-family:"ZCOOL KuaiLe",sans-serif;font-size:1.25rem}
+.toolbar .total{color:var(--ink-faint);font-size:.88rem}
+.toolbar select{border:1px solid var(--line);border-radius:999px;padding:7px 12px;background:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:var(--shadow-card);position:relative;transition:.15s}
+.card:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
+.card.sel{outline:3px solid var(--pink)}
+.thumb{aspect-ratio:4/3;background:linear-gradient(135deg,var(--blue-soft),var(--pink-soft));display:flex;align-items:center;justify-content:center;font-size:2.4rem;position:relative;overflow:hidden;cursor:pointer}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.dur{position:absolute;right:8px;bottom:8px;background:rgba(30,35,50,.75);color:#fff;font-size:.75rem;border-radius:8px;padding:1px 7px}
+.kind{position:absolute;left:8px;top:8px;background:rgba(255,255,255,.9);border-radius:999px;font-size:.72rem;padding:1px 9px;font-weight:700;color:var(--blue-deep)}
+.fav-star{position:absolute;right:8px;top:8px;border:0;background:rgba(255,255,255,.9);border-radius:50%;width:30px;height:30px;font-size:.95rem;line-height:1;z-index:2}
+.sel-box{position:absolute;left:8px;bottom:8px;width:22px;height:22px;accent-color:var(--pink-deep);z-index:2;cursor:pointer}
+.card-body{padding:10px 12px 12px}
+.card-name{font-weight:700;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-meta{font-size:.78rem;color:var(--ink-faint);display:flex;gap:8px;flex-wrap:wrap}
+.card-tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.mini-tag{font-size:.72rem;background:var(--blue-soft);color:var(--blue-deep);border-radius:999px;padding:0 8px}
+.mini-cat{font-size:.72rem;background:var(--pink-soft);color:var(--pink-deep);border-radius:999px;padding:0 8px}
+.card-ops{display:flex;gap:6px;margin-top:9px}
+.card-ops button{flex:1;border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:5px 0;font-size:.8rem;font-weight:700;color:var(--ink-soft)}
+.card-ops button:hover{border-color:var(--pink);color:var(--pink-deep)}
+.bm-note{font-size:.85rem;color:var(--ink-soft);line-height:1.6;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px}
+.bm-url{font-size:.76rem;color:var(--blue-deep);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{text-align:center;color:var(--ink-faint);padding:70px 20px;line-height:2}
+.empty .big{font-size:3rem}
+.batchbar{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;z-index:60;background:#fff;border:1px solid var(--line);border-radius:999px;box-shadow:var(--shadow);padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:calc(100vw - 24px);justify-content:center}
+.scanbar{position:fixed;left:50%;transform:translateX(-50%);top:76px;z-index:60;background:#fff;border:1px solid var(--line);border-radius:999px;box-shadow:var(--shadow);padding:8px 20px;font-size:.9rem;font-weight:700;color:var(--blue-deep)}
+/* ---------- 查看器 ---------- */
+.viewer{position:fixed;inset:0;z-index:100;background:rgba(28,32,46,.94);display:flex;flex-direction:column}
+.viewer-top{display:flex;align-items:center;gap:10px;padding:12px 18px;color:#fff;flex-wrap:wrap}
+.viewer-top .vname{font-weight:700;max-width:40vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.viewer-top .vpath{font-size:.8rem;color:#aab;max-width:40vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.viewer-top button{border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:999px;padding:6px 16px;font-weight:700}
+.viewer-top button:hover{background:rgba(255,255,255,.15)}
+.viewer-stage{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;position:relative;padding:0 70px 18px}
+.viewer-stage img,.viewer-stage video{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.nav-btn{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:1.4rem;z-index:2}
+.nav-btn:hover{background:rgba(255,255,255,.3)}
+#v-prev{left:14px}#v-next{right:14px}
+.viewer .noplay{color:#dde;text-align:center;line-height:2;font-size:1rem}
+/* ---------- 弹窗 ---------- */
+.modal-bg{position:fixed;inset:0;z-index:110;background:rgba(61,74,99,.45);display:flex;align-items:center;justify-content:center;padding:18px}
+.modal{width:min(520px,100%);max-height:90vh;overflow-y:auto;background:var(--paper);border-radius:24px;box-shadow:var(--shadow);padding:26px 26px 22px;position:relative}
+.modal::before{content:"";position:absolute;top:-12px;left:34px;transform:rotate(-3deg);width:100px;height:24px;background:rgba(126,195,232,.5);border-radius:4px}
+.modal h2{font-size:1.5rem;margin-bottom:12px}
+.modal label{display:block;font-size:.86rem;font-weight:700;color:var(--ink-soft);margin:12px 0 4px}
+.modal textarea.field{resize:vertical;min-height:76px}
+.check-row{display:flex;flex-wrap:wrap;gap:8px}
+.check-row label{display:flex;align-items:center;gap:5px;margin:0;font-weight:500;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 13px;cursor:pointer}
+.check-row input{accent-color:var(--pink-deep)}
+.modal-ops{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+.cover-preview{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;border:1px solid var(--line);background:var(--blue-soft)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;z-index:200;background:var(--ink);color:#fff;border-radius:999px;padding:10px 24px;font-size:.9rem;box-shadow:var(--shadow);max-width:calc(100vw - 32px);text-align:center}
+@media(max-width:820px){.sidebar{display:none}.sidebar.open{display:block;position:fixed;left:0;top:0;bottom:0;z-index:90;background:var(--paper);width:270px;max-height:none;box-shadow:var(--shadow);padding-top:20px}.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:11px}.main{padding:14px 12px 90px}.viewer-stage{padding:0 8px 14px}.nav-btn{width:38px;height:38px}}
 </style>
 </head>
 <body>
-<div class="wrap">
-<h1>🔒 隐私收藏 <span class="script">private</span></h1>
-<div class="sub">这里收藏的网站、图片和备注都用你的密码加密后，只存在当前浏览器里。</div>
-<div id="msg" class="msg"></div>
 
-<div id="lock-screen" class="card hidden">
-  <div class="warn">
-    🔐 <b>这里的内容是真加密的。</b>别人打开这个页面只能看到密码框，浏览器里存的也只是一堆密文，没有你的隐私密码谁都解不开——包括我。<br>📦 <b>数据只存在当前浏览器</b>，不上传任何服务器；换浏览器、换设备或清缓存都会没，重要内容请定期用下面的「导出密文备份」存一份。<br>
-    ⚠️ <b>密码忘了，内容就永远找不回了</b>，没有任何找回方式。请用一个够长、只有你知道的强密码，并自己记好。不要把密码发到任何聊天里。
+<!-- 密码门 / 文件夹授权 -->
+<div class="gate" id="gate">
+  <div class="gate-card">
+    <div style="font-size:2.6rem">🔒</div>
+    <h1>秘密空间</h1>
+    <div class="script">my private library</div>
+    <p>本地图片、视频与网址收藏库。<br>文件只存在你自己的硬盘里，不上传任何服务器。</p>
+    <div id="gate-unsupported" class="warn hidden">⚠️ 当前浏览器不支持读取本地文件夹，请用 <b>Chrome</b> 或 <b>Edge</b> 打开这个页面。</div>
+    <div id="gate-old" class="warn hidden">检测到旧版秘密空间在浏览器里存过数据。如需保留，请先用旧版页面「导出密文备份」；新版数据改为存在你硬盘的「秘密空间数据」文件夹里。</div>
+    <div id="gate-step-folder">
+      <div class="gate-steps">
+        ① 先解锁你的移动硬盘<br>
+        ② 选择媒体所在的根文件夹并授权<br>
+        ③ 首次使用设置隐私密码，之后每次进入输密码
+      </div>
+      <button class="btn hidden" id="btn-continue" style="width:100%;margin-bottom:10px"></button>
+      <button class="btn blue" id="btn-pick" style="width:100%">📁 选择根文件夹</button>
+      <div class="err" id="gate-err1"></div>
+    </div>
+    <div id="gate-step-pass" class="hidden">
+      <p id="pass-hint"></p>
+      <input class="field" type="password" id="pass1" placeholder="隐私密码" autocomplete="current-password">
+      <input class="field hidden" type="password" id="pass2" placeholder="再输入一次确认" autocomplete="new-password">
+      <div class="err" id="gate-err2"></div>
+      <button class="btn" id="btn-unlock" style="width:100%"></button>
+      <button class="btn ghost small" id="btn-back-folder" style="margin-top:10px">换一个文件夹</button>
+    </div>
   </div>
-  <div id="setup-box" class="hidden">
-    <p><b>第一次使用：设置你的隐私密码</b></p>
-    <label>隐私密码（至少 8 位，建议更长）</label>
-    <input type="password" id="new-pass" autocomplete="new-password">
-    <label>再输一次确认</label>
-    <input type="password" id="new-pass2" autocomplete="new-password">
-    <p style="margin-top:16px"><button id="setup-btn">设置密码并创建收藏库</button></p>
-  </div>
-  <div id="unlock-box" class="hidden">
-    <label>输入隐私密码解锁</label>
-    <input type="password" id="pass" autocomplete="current-password" placeholder="你的隐私密码">
-    <p style="margin-top:16px"><button id="unlock-btn">🔓 解锁</button></p>
-  </div>
-  <p class="hint" id="lock-hint"></p>
 </div>
 
-<div id="main" class="hidden">
-  <div class="toolbar">
-    <input type="search" id="search" placeholder="搜索标题 / 网址 / 备注…">
-    <button id="add-btn">＋ 新增收藏</button>
-    <button id="lock-btn" class="ghost">🔒 锁定</button>
-  </div>
-
-  <div id="editor" class="card hidden">
-    <b id="editor-title">新增收藏</b>
-    <label>标题</label>
-    <input type="text" id="f-title" placeholder="给这个收藏起个名字">
-    <label>网址（可空）</label>
-    <input type="url" id="f-url" placeholder="https://…">
-    <label>备注（可空）</label>
-    <textarea id="f-note" placeholder="想记下来的话…"></textarea>
-    <label>图片（可选，会压缩后加密存入）</label>
-    <div class="row">
-      <button type="button" class="ghost small" id="f-img-btn">选择图片</button>
-      <button type="button" class="ghost small hidden" id="f-img-clear">移除图片</button>
-      <span class="hint" id="f-img-name"></span>
+<!-- 主界面 -->
+<div id="app" class="hidden">
+  <div class="topbar">
+    <button class="btn ghost small" id="btn-menu">☰ 分类</button>
+    <h1>🔒 秘密空间</h1><span class="script">private</span>
+    <div class="tabs">
+      <button id="tab-media" class="on">本地媒体</button>
+      <button id="tab-bookmarks">网址收藏</button>
     </div>
-    <img id="f-img-preview" class="hidden" style="max-width:260px;border-radius:12px;margin-top:10px" alt="">
-    <input type="file" id="f-img" accept="image/*" class="hidden">
-    <div class="row" style="margin-top:18px">
-      <button id="save-item-btn">保存收藏</button>
-      <button class="ghost" id="cancel-item-btn">取消</button>
+    <input class="search" id="search" placeholder="搜索文件名 / 标签 / 说明…">
+    <div class="top-actions">
+      <span class="save-state" id="save-state"></span>
+      <button class="btn ghost small" id="btn-rescan">↻ 重新扫描</button>
+      <button class="btn ghost small" id="btn-import">＋ 导入文件</button>
+      <button class="btn ghost small" id="btn-changepass">改密码</button>
+      <button class="btn small" id="btn-lock">锁定</button>
     </div>
   </div>
-
-  <div id="list"></div>
-  <p class="hint" id="empty-hint"></p>
-
-  <div class="card">
-    <b>管理</b>
-    <div class="row" style="margin-top:12px">
-      <button class="ghost small" id="export-btn">导出密文备份</button>
-      <button class="ghost small" id="import-btn">导入密文备份</button>
-      <button class="ghost small" id="change-pass-btn">修改隐私密码</button>
-      <input type="file" id="import-file" accept=".json,application/json" class="hidden">
-    </div>
-    <div id="change-pass-box" class="hidden">
-      <label>新隐私密码（至少 8 位）</label>
-      <input type="password" id="chg-pass" autocomplete="new-password">
-      <label>再输一次确认</label>
-      <input type="password" id="chg-pass2" autocomplete="new-password">
-      <p style="margin-top:14px"><button id="chg-confirm-btn">确认修改并重新加密</button></p>
-    </div>
-    <p class="hint">导出的是加密后的备份文件，没有密码同样解不开，可以放心存到网盘，换浏览器时导入即可。导入会覆盖当前收藏库（导入后用备份对应的密码解锁）。</p>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main">
+      <div class="toolbar">
+        <span class="crumb" id="crumb">全部</span>
+        <span class="total" id="total"></span>
+        <span style="flex:1"></span>
+        <label style="font-size:.86rem;color:var(--ink-soft)">排序
+          <select id="sort"><option value="mtime">修改时间</option><option value="name">文件名</option><option value="size">大小</option></select>
+        </label>
+        <button class="btn blue small hidden" id="btn-add-bookmark">＋ 新增网址</button>
+      </div>
+      <div class="grid" id="grid"></div>
+      <div class="empty hidden" id="empty"></div>
+      <div id="sentinel" style="height:10px"></div>
+    </main>
   </div>
 </div>
+
+<div class="scanbar hidden" id="scanbar"></div>
+<div class="batchbar hidden" id="batchbar"></div>
+
+<!-- 查看器 -->
+<div class="viewer hidden" id="viewer">
+  <div class="viewer-top">
+    <div><div class="vname" id="v-name"></div><div class="vpath" id="v-path"></div></div>
+    <span style="flex:1"></span>
+    <button id="v-fav">☆ 收藏</button>
+    <button id="v-edit">分类 / 标签</button>
+    <button id="v-del">删除文件</button>
+    <button id="v-close">✕ 关闭</button>
+  </div>
+  <div class="viewer-stage" id="v-stage">
+    <button class="nav-btn" id="v-prev">‹</button>
+    <div id="v-content" style="display:contents"></div>
+    <button class="nav-btn" id="v-next">›</button>
+  </div>
 </div>
+
+<div id="modal-root"></div>
+<div class="toast hidden" id="toast"></div>
+<input type="file" id="file-picker" class="hidden" multiple>
+<input type="file" id="cover-picker" class="hidden" accept="image/*">
 
 <script>
-const STORE_KEY='pichhome_private_v1';
-const ITER=310000;
-const $=id=>document.getElementById(id);
-let cipher=null;      // {v,salt,iv,iter,data} base64 fields
-let items=null;       // decrypted array
-let password=null;    // memory only
-let editingId=null, pendingImage='';
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const IMG_EXT=["jpg","jpeg","png","webp","gif","avif","bmp"];
+const VID_EXT=["mp4","webm","mov","mkv","avi"];
+const PLAYABLE=["mp4","webm","mov"];
+const DATA_DIR="秘密空间数据", PAGE=120;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtSize=b=>b<1024?b+" B":b<1048576?(b/1024).toFixed(1)+" KB":b<1073741824?(b/1048576).toFixed(1)+" MB":(b/1073741824).toFixed(2)+" GB";
+const fmtDur=s=>{if(!isFinite(s))return"";s=Math.round(s);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+let toastTimer;function toast(msg,ms=3200){const t=$("#toast");t.textContent=msg;t.classList.remove("hidden");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add("hidden"),ms)}
 
-function msg(text,ok){const m=$('msg');m.textContent=text;m.className='msg '+(ok?'ok':'err');if(ok)setTimeout(()=>{m.className='msg'},5000);}
-const b64e=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s);};
-const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-const utf8e=s=>new TextEncoder().encode(s);
-const utf8d=b=>new TextDecoder().decode(b);
+/* ---------- IndexedDB：文件夹句柄 + 缩略图缓存 ---------- */
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open("pichhome-private",1);r.onupgradeneeded=()=>{r.result.createObjectStore("kv");r.result.createObjectStore("thumbs")};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function idbGet(store,key){const db=await idb();return new Promise(res=>{const q=db.transaction(store).objectStore(store).get(key);q.onsuccess=()=>res(q.result);q.onerror=()=>res(undefined)})}
+async function idbSet(store,key,val){const db=await idb();return new Promise(res=>{const tx=db.transaction(store,"readwrite");tx.objectStore(store).put(val,key);tx.oncomplete=()=>res(true);tx.onerror=()=>res(false)})}
 
-async function deriveKey(pass,salt,iter){
-  const base=await crypto.subtle.importKey('raw',utf8e(pass),'PBKDF2',false,['deriveKey']);
-  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+/* ---------- 全局状态 ---------- */
+let rootHandle=null,dataDirHandle=null,coversHandle=null;
+let data=null; // {version,password,categories,mediaMeta,bookmarks}
+let files=new Map(); // path -> {path,name,dir,ext,type,size,mtime,handle,parent}
+let dirHandles=new Map(); // dir path -> handle
+let view={tab:"media",kind:"all",folder:null,cat:null,tag:null}; // kind: all/image/video/fav/uncat/folder/cat/tag
+let filtered=[],rendered=0,selected=new Set(),viewerIdx=-1,coverCache=new Map();
+const meta=path=>data.mediaMeta[path]||(data.mediaMeta[path]={cats:[],tags:[],fav:false});
+const peekMeta=path=>data.mediaMeta[path]||{cats:[],tags:[],fav:false};
+
+/* ---------- 密码 ---------- */
+const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function hashPass(pass,saltB64,iter){
+  const km=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveBits"]);
+  const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:unb64(saltB64),iterations:iter,hash:"SHA-256"},km,256);
+  return b64(bits);
 }
-async function encryptItems(pass,list){
-  const salt=crypto.getRandomValues(new Uint8Array(16));
-  const iv=crypto.getRandomValues(new Uint8Array(12));
-  const key=await deriveKey(pass,salt,ITER);
-  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,utf8e(JSON.stringify(list)));
-  return {v:1,alg:'AES-GCM-256',kdf:'PBKDF2-SHA256',iter:ITER,salt:b64e(salt),iv:b64e(iv),data:b64e(data)};
+async function makePassRecord(pass){const salt=b64(crypto.getRandomValues(new Uint8Array(16)));return{salt,iter:150000,hash:await hashPass(pass,salt,150000)}}
+
+/* ---------- 数据文件 ---------- */
+async function loadData(){
+  dataDirHandle=await rootHandle.getDirectoryHandle(DATA_DIR,{create:true});
+  coversHandle=await dataDirHandle.getDirectoryHandle("covers",{create:true});
+  try{
+    const fh=await dataDirHandle.getFileHandle("data.json");
+    data=JSON.parse(await (await fh.getFile()).text());
+  }catch(e){data=null}
+  if(!data||typeof data!=="object")data={version:1,password:null,categories:[],mediaMeta:{},bookmarks:[]};
+  data.categories??=[];data.mediaMeta??={};data.bookmarks??=[];
 }
-async function decryptItems(pass,c){
-  const key=await deriveKey(pass,b64d(c.salt),c.iter||ITER);
-  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(c.iv)},key,b64d(c.data));
-  return JSON.parse(utf8d(plain));
+let saveTimer=null;
+function saveData(immediate){
+  $("#save-state").textContent="保存中…";
+  clearTimeout(saveTimer);
+  const run=async()=>{
+    try{
+      const fh=await dataDirHandle.getFileHandle("data.json",{create:true});
+      const w=await fh.createWritable();await w.write(JSON.stringify(data,null,1));await w.close();
+      $("#save-state").textContent="已保存到硬盘 ✓";
+    }catch(e){$("#save-state").textContent="⚠️ 保存失败";toast("保存 data.json 失败："+e.message,6000)}
+  };
+  if(immediate)run();else saveTimer=setTimeout(run,600);
 }
-function loadCipher(){
-  try{const raw=localStorage.getItem(STORE_KEY);cipher=raw?JSON.parse(raw):null;}
-  catch(e){cipher=null;}
-  return !!cipher;
+
+/* ---------- 扫描 ---------- */
+async function scan(){
+  const bar=$("#scanbar");bar.classList.remove("hidden");
+  const found=new Map();dirHandles=new Map([["",rootHandle]]);
+  const stack=[{handle:rootHandle,dir:""}];let n=0;
+  while(stack.length){
+    const {handle,dir}=stack.pop();
+    let entries;try{entries=handle.values()}catch(e){continue}
+    for await(const e of entries){
+      if(e.kind==="directory"){
+        if(dir===""&&e.name===DATA_DIR)continue;
+        const p=dir?dir+"/"+e.name:e.name;dirHandles.set(p,e);stack.push({handle:e,dir:p});
+      }else{
+        const ext=(e.name.split(".").pop()||"").toLowerCase();
+        const type=IMG_EXT.includes(ext)?"image":VID_EXT.includes(ext)?"video":null;
+        if(!type)continue;
+        try{
+          const f=await e.getFile();
+          const path=dir?dir+"/"+e.name:e.name;
+          found.set(path,{path,name:e.name,dir,ext,type,size:f.size,mtime:f.lastModified,handle:e,parent:handle});
+          if(++n%200===0){bar.textContent="扫描中… 已找到 "+n+" 个媒体文件";await new Promise(r=>setTimeout(r))}
+        }catch(err){/* 单个文件读不了就跳过 */}
+      }
+    }
+  }
+  files=found;
+  // 元数据重匹配：路径消失的按 文件名+大小 找新路径
+  let rematched=0;
+  for(const path of Object.keys(data.mediaMeta)){
+    if(files.has(path))continue;
+    const m=data.mediaMeta[path];
+    if(!m.name||!m.size)continue;
+    for(const f of files.values()){
+      if(f.name===m.name&&f.size===m.size&&!data.mediaMeta[f.path]){
+        data.mediaMeta[f.path]=m;delete data.mediaMeta[path];rematched++;break;
+      }
+    }
+  }
+  // 给已有元数据补文件名/大小，供以后重匹配
+  for(const [path,m] of Object.entries(data.mediaMeta)){const f=files.get(path);if(f){m.name=f.name;m.size=f.size}}
+  if(rematched)saveData();
+  bar.classList.add("hidden");
+  const stale=Object.keys(data.mediaMeta).filter(p=>!files.has(p)).length;
+  toast("扫描完成：共 "+files.size+" 个媒体文件"+(rematched?"，自动找回 "+rematched+" 个分类记录":"")+(stale?"，有 "+stale+" 条失效记录（左侧底部可清理）":""));
+  renderSidebar();applyFilter();
 }
-async function saveCipher(){
-  cipher=await encryptItems(password,items);
-  try{localStorage.setItem(STORE_KEY,JSON.stringify(cipher));}
-  catch(e){throw new Error('浏览器本地存储空间不足（图片可能太多），请删一些图片或导出备份后清理');}
+
+/* ---------- 筛选 ---------- */
+function catName(id){const c=data.categories.find(c=>c.id===id);return c?c.name:""}
+function applyFilter(){
+  const q=$("#search").value.trim().toLowerCase();
+  if(view.tab==="bookmarks"){
+    filtered=data.bookmarks.filter(b=>{
+      if(view.kind==="fav"&&!b.fav)return false;
+      if(view.kind==="cat"&&!(b.cats||[]).includes(view.cat))return false;
+      if(view.kind==="tag"&&!(b.tags||[]).includes(view.tag))return false;
+      if(q&&!(b.title+" "+b.note+" "+b.url+" "+(b.tags||[]).join(" ")).toLowerCase().includes(q))return false;
+      return true;
+    }).sort((a,b)=>b.created-a.created);
+  }else{
+    filtered=[...files.values()].filter(f=>{
+      const m=peekMeta(f.path);
+      if(view.kind==="image"&&f.type!=="image")return false;
+      if(view.kind==="video"&&f.type!=="video")return false;
+      if(view.kind==="fav"&&!m.fav)return false;
+      if(view.kind==="uncat"&&(m.cats||[]).length)return false;
+      if(view.kind==="folder"&&!(f.dir===view.folder||f.dir.startsWith(view.folder+"/")))return false;
+      if(view.kind==="cat"&&!(m.cats||[]).includes(view.cat))return false;
+      if(view.kind==="tag"&&!(m.tags||[]).includes(view.tag))return false;
+      if(q&&!(f.name+" "+f.path+" "+(m.tags||[]).join(" ")).toLowerCase().includes(q))return false;
+      return true;
+    });
+    const s=$("#sort").value;
+    filtered.sort((a,b)=>s==="name"?a.name.localeCompare(b.name,"zh"):s==="size"?b.size-a.size:b.mtime-a.mtime);
+  }
+  $("#total").textContent="共 "+filtered.length+(view.tab==="bookmarks"?" 个网址":" 个文件");
+  $("#crumb").textContent=crumbText();
+  $("#btn-add-bookmark").classList.toggle("hidden",view.tab!=="bookmarks");
+  $("#btn-import").classList.toggle("hidden",view.tab!=="media");
+  $("#btn-rescan").classList.toggle("hidden",view.tab!=="media");
+  selected.clear();updateBatchBar();
+  $("#grid").innerHTML="";rendered=0;renderMore();
+  const empty=$("#empty");
+  if(!filtered.length){
+    empty.classList.remove("hidden");
+    empty.innerHTML=view.tab==="bookmarks"
+      ?'<div class="big">🔖</div>还没有网址收藏<br>点右上角「＋ 新增网址」，填网址、说明，上传一张封面图'
+      :'<div class="big">🖼️</div>这里还没有媒体文件<br>往硬盘文件夹里拷入图片/视频后点「↻ 重新扫描」，或点「＋ 导入文件」';
+  }else empty.classList.add("hidden");
 }
-function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function render(){
-  const q=$('search').value.trim().toLowerCase();
-  const list=items.filter(it=>!q||(it.title+' '+it.url+' '+it.note).toLowerCase().includes(q));
-  $('list').innerHTML=list.map(it=>`
-    <div class="item">
-      ${it.image?`<img src="${it.image}" alt="">`:''}
-      <div class="grow">
-        <div class="t">${it.url?`<a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)||esc(it.url)}</a>`:esc(it.title)}</div>
-        ${it.url?`<div class="u">${esc(it.url)}</div>`:''}
-        ${it.note?`<div class="n">${esc(it.note)}</div>`:''}
-        <div class="d">${new Date(it.created).toLocaleString('zh-CN')}</div>
-        <div class="row" style="margin-top:10px">
-          <button class="ghost small" data-edit="${it.id}">编辑</button>
-          <button class="danger small" data-del="${it.id}">删除</button>
-        </div>
-      </div>
-    </div>`).join('');
-  $('empty-hint').textContent=items.length===0?'收藏库是空的，点「＋ 新增收藏」加第一条吧。':(list.length===0?'没有匹配的收藏。':'共 '+items.length+' 条收藏，全部加密存储。');
-  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEditor(b.dataset.edit));
-  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
-    const it=items.find(x=>x.id===b.dataset.del);
-    if(!confirm('删除收藏「'+(it.title||it.url)+'」吗？'))return;
-    items=items.filter(x=>x.id!==it.id);
-    try{await saveCipher();render();msg('已删除并保存。',true);}catch(e){msg('保存失败：'+e.message);}
+function crumbText(){
+  if(view.tab==="bookmarks")return view.kind==="cat"?"网址 · "+catName(view.cat):view.kind==="tag"?"网址 · #"+view.tag:view.kind==="fav"?"网址 · 收藏":"网址收藏";
+  return {all:"全部媒体",image:"图片",video:"视频",fav:"我的收藏",uncat:"未分类"}[view.kind]
+    ||(view.kind==="folder"?"📁 "+(view.folder||"根目录"):view.kind==="cat"?"🏷️ "+catName(view.cat):"# "+view.tag);
+}
+
+/* ---------- 左侧栏 ---------- */
+function counts(){
+  const c={all:files.size,image:0,video:0,fav:0,uncat:0,folder:{},cat:{},tag:{}};
+  for(const f of files.values()){
+    c[f.type]++;const m=peekMeta(f.path);
+    if(m.fav)c.fav++;if(!(m.cats||[]).length)c.uncat++;
+    let d=f.dir;while(true){c.folder[d]=(c.folder[d]||0)+1;if(!d)break;d=d.includes("/")?d.slice(0,d.lastIndexOf("/")):""}
+    (m.cats||[]).forEach(id=>c.cat[id]=(c.cat[id]||0)+1);
+    (m.tags||[]).forEach(t=>c.tag[t]=(c.tag[t]||0)+1);
+  }
+  if(view.tab==="bookmarks"){
+    c.all=data.bookmarks.length;c.fav=data.bookmarks.filter(b=>b.fav).length;c.cat={};c.tag={};
+    data.bookmarks.forEach(b=>{(b.cats||[]).forEach(id=>c.cat[id]=(c.cat[id]||0)+1);(b.tags||[]).forEach(t=>c.tag[t]=(c.tag[t]||0)+1)});
+  }
+  return c;
+}
+function sideItem(kind,label,cnt,extra=""){
+  const on=(view.kind===kind&&extra==="")||(kind==="folder"&&view.kind==="folder"&&view.folder===extra)||(kind==="cat"&&view.kind==="cat"&&view.cat===extra);
+  return `<button class="side-item ${on?"on":""}" data-kind="${kind}" data-extra="${esc(extra)}"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${label}</span><span class="cnt">${cnt}</span></button>`;
+}
+function renderSidebar(){
+  const c=counts();let h="";
+  if(view.tab==="media"){
+    h+=`<div class="side-title">媒体 <span class="script">media</span></div>`;
+    h+=sideItem("all","🗂️ 全部",c.all)+sideItem("image","🖼️ 图片",c.image)+sideItem("video","🎬 视频",c.video)
+      +sideItem("fav","⭐ 我的收藏",c.fav)+sideItem("uncat","📭 未分类",c.uncat);
+    h+=`<div class="side-title">文件夹 <span class="script">folders</span></div>`;
+    const dirs=[...dirHandles.keys()].filter(d=>c.folder[d]).sort((a,b)=>a.localeCompare(b,"zh"));
+    for(const d of dirs){
+      const depth=d?d.split("/").length:0;
+      h+=sideItem("folder","&nbsp;".repeat(depth*2)+"📁 "+esc(d?d.split("/").pop():"根目录"),c.folder[d],d);
+    }
+  }else{
+    h+=`<div class="side-title">网址 <span class="script">links</span></div>`;
+    h+=sideItem("all","🔖 全部网址",c.all)+sideItem("fav","⭐ 我的收藏",c.fav);
+  }
+  h+=`<div class="side-title">我的分类 <span class="script">categories</span><button class="btn ghost small" id="btn-new-cat" style="margin-left:auto;padding:2px 10px">＋</button></div>`;
+  for(const cat of data.categories){
+    const on=view.kind==="cat"&&view.cat===cat.id;
+    h+=`<div class="side-item ${on?"on":""}" data-kind="cat" data-extra="${cat.id}" role="button" style="cursor:pointer"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🏷️ ${esc(cat.name)}</span><span class="ops"><span data-cat-rename="${cat.id}" title="改名">✏️</span><span data-cat-del="${cat.id}" title="删除分类">🗑️</span></span><span class="cnt">${c.cat[cat.id]||0}</span></div>`;
+  }
+  if(!data.categories.length)h+=`<div style="font-size:.84rem;color:var(--ink-faint);padding:2px 10px">还没有自定义分类，点 ＋ 新建（与硬盘文件夹互不影响）</div>`;
+  const tags=Object.entries(c.tag).sort((a,b)=>b[1]-a[1]);
+  h+=`<div class="side-title">标签 <span class="script">tags</span></div><div class="tag-cloud">`;
+  h+=tags.length?tags.map(([t,n])=>`<button class="tag-chip ${view.kind==="tag"&&view.tag===t?"on":""}" data-tag="${esc(t)}">#${esc(t)} ${n}</button>`).join(""):`<span style="font-size:.84rem;color:var(--ink-faint)">暂无标签</span>`;
+  h+=`</div>`;
+  const stale=Object.keys(data.mediaMeta).filter(p=>!files.has(p)).length;
+  if(stale&&view.tab==="media")h+=`<div style="margin-top:22px;padding:0 6px"><button class="btn ghost small" id="btn-clean-stale">清理 ${stale} 条失效记录</button></div>`;
+  $("#sidebar").innerHTML=h;
+  $$("#sidebar .side-item").forEach(el=>el.onclick=e=>{
+    if(e.target.dataset.catRename||e.target.dataset.catDel)return;
+    view.kind=el.dataset.kind;view.folder=el.dataset.extra;view.cat=el.dataset.extra;view.tag=null;
+    $("#sidebar").classList.remove("open");renderSidebar();applyFilter();
+  });
+  $$("#sidebar [data-tag]").forEach(el=>el.onclick=()=>{view.kind="tag";view.tag=el.dataset.tag;$("#sidebar").classList.remove("open");renderSidebar();applyFilter()});
+  const nc=$("#btn-new-cat");if(nc)nc.onclick=async()=>{
+    const name=prompt("新分类名称（只在网站里分类，不动硬盘文件夹）：");if(!name||!name.trim())return;
+    data.categories.push({id:"c"+Date.now().toString(36),name:name.trim()});saveData();renderSidebar();toast("分类已创建");
+  };
+  $$("#sidebar [data-cat-rename]").forEach(el=>el.onclick=()=>{
+    const cat=data.categories.find(x=>x.id===el.dataset.catRename);const name=prompt("分类改名：",cat.name);
+    if(name&&name.trim()){cat.name=name.trim();saveData();renderSidebar();applyFilter()}
+  });
+  $$("#sidebar [data-cat-del]").forEach(el=>el.onclick=()=>{
+    const cat=data.categories.find(x=>x.id===el.dataset.catDel);
+    if(!confirm("删除分类「"+cat.name+"」？只删分类记录，不删任何文件。"))return;
+    data.categories=data.categories.filter(x=>x.id!==cat.id);
+    Object.values(data.mediaMeta).forEach(m=>m.cats=(m.cats||[]).filter(id=>id!==cat.id));
+    data.bookmarks.forEach(b=>b.cats=(b.cats||[]).filter(id=>id!==cat.id));
+    if(view.kind==="cat"&&view.cat===cat.id)view.kind="all";
+    saveData();renderSidebar();applyFilter();
+  });
+  const cs=$("#btn-clean-stale");if(cs)cs.onclick=()=>{
+    Object.keys(data.mediaMeta).filter(p=>!files.has(p)).forEach(p=>delete data.mediaMeta[p]);
+    saveData();renderSidebar();toast("失效记录已清理");
+  };
+}
+
+/* ---------- 网格渲染（分批） ---------- */
+const thumbObserver=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){thumbObserver.unobserve(e.target);loadThumb(e.target)}}),{rootMargin:"400px"});
+function renderMore(){
+  const grid=$("#grid");const slice=filtered.slice(rendered,rendered+PAGE);
+  const frag=document.createElement("div");frag.innerHTML=slice.map((item,i)=>view.tab==="bookmarks"?bookmarkCard(item):mediaCard(item,rendered+i)).join("");
+  [...frag.children].forEach(el=>{grid.appendChild(el);const th=el.querySelector(".thumb[data-path]");if(th)thumbObserver.observe(th);
+    const cv=el.querySelector(".thumb[data-cover]");if(cv)loadCover(cv)});
+  rendered+=slice.length;bindCards();
+}
+new IntersectionObserver(es=>{if(es[0].isIntersecting&&rendered<filtered.length)renderMore()},{rootMargin:"600px"}).observe($("#sentinel"));
+function mediaCard(f,idx){
+  const m=peekMeta(f.path);
+  return `<div class="card ${selected.has(f.path)?"sel":""}" data-path="${esc(f.path)}">
+    <div class="thumb" data-path="${esc(f.path)}" data-idx="${idx}">${f.type==="video"?"🎬":"🖼️"}
+      <span class="kind">${f.type==="video"?"视频":"图片"}</span>
+      <button class="fav-star" data-fav="${esc(f.path)}" title="收藏">${m.fav?"⭐":"☆"}</button>
+      <input type="checkbox" class="sel-box" data-sel="${esc(f.path)}" ${selected.has(f.path)?"checked":""} title="多选">
+    </div>
+    <div class="card-body">
+      <div class="card-name" title="${esc(f.path)}">${esc(f.name)}</div>
+      <div class="card-meta"><span>${fmtSize(f.size)}</span><span>${new Date(f.mtime).toLocaleDateString("zh-CN")}</span>${f.dir?`<span>📁 ${esc(f.dir.split("/").pop())}</span>`:""}</div>
+      <div class="card-tags">${(m.cats||[]).map(id=>`<span class="mini-cat">${esc(catName(id))}</span>`).join("")}${(m.tags||[]).map(t=>`<span class="mini-tag">#${esc(t)}</span>`).join("")}</div>
+      <div class="card-ops"><button data-edit="${esc(f.path)}">分类/标签</button><button data-del="${esc(f.path)}">删除</button></div>
+    </div></div>`;
+}
+function bookmarkCard(b){
+  return `<div class="card" data-bm="${b.id}">
+    <div class="thumb" data-cover="${esc(b.cover||"")}" data-open="${esc(b.url)}">🔖
+      <button class="fav-star" data-bmfav="${b.id}" title="收藏">${b.fav?"⭐":"☆"}</button>
+    </div>
+    <div class="card-body">
+      <div class="card-name" title="${esc(b.title)}">${esc(b.title||b.url)}</div>
+      <div class="bm-url">${esc(b.url)}</div>
+      ${b.note?`<div class="bm-note">${esc(b.note)}</div>`:""}
+      <div class="card-tags">${(b.cats||[]).map(id=>`<span class="mini-cat">${esc(catName(id))}</span>`).join("")}${(b.tags||[]).map(t=>`<span class="mini-tag">#${esc(t)}</span>`).join("")}</div>
+      <div class="card-ops"><button data-bmedit="${b.id}">编辑</button><button data-bmdel="${b.id}">删除</button></div>
+    </div></div>`;
+}
+function bindCards(){
+  $$("#grid .thumb[data-path]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=e=>{if(e.target.closest("button,input"))return;openViewer(+el.dataset.idx)}}});
+  $$("#grid [data-fav]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>{const m=meta(el.dataset.fav);m.fav=!m.fav;saveData();el.textContent=m.fav?"⭐":"☆";renderSidebar()}}});
+  $$("#grid [data-sel]").forEach(el=>{if(!el._bound){el._bound=1;el.onchange=()=>{el.checked?selected.add(el.dataset.sel):selected.delete(el.dataset.sel);el.closest(".card").classList.toggle("sel",el.checked);updateBatchBar()}}});
+  $$("#grid [data-edit]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>editMeta([el.dataset.edit])}});
+  $$("#grid [data-del]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>deleteFiles([el.dataset.del])}});
+  $$("#grid .thumb[data-open]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=e=>{if(e.target.closest("button"))return;window.open(el.dataset.open,"_blank","noopener")}}});
+  $$("#grid [data-bmfav]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>{const b=data.bookmarks.find(x=>x.id===el.dataset.bmfav);b.fav=!b.fav;saveData();el.textContent=b.fav?"⭐":"☆";renderSidebar()}}});
+  $$("#grid [data-bmedit]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>editBookmark(el.dataset.bmedit)}});
+  $$("#grid [data-bmdel]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=async()=>{
+    const b=data.bookmarks.find(x=>x.id===el.dataset.bmdel);
+    if(!confirm("删除网址收藏「"+(b.title||b.url)+"」？"))return;
+    if(b.cover)try{await coversHandle.removeEntry(b.cover)}catch(e){}
+    data.bookmarks=data.bookmarks.filter(x=>x.id!==b.id);saveData();renderSidebar();applyFilter();
+  }}});
+}
+async function loadCover(el){
+  const name=el.dataset.cover;if(!name)return;
+  try{
+    if(!coverCache.has(name)){const fh=await coversHandle.getFileHandle(name);coverCache.set(name,URL.createObjectURL(await fh.getFile()))}
+    el.insertAdjacentHTML("afterbegin",`<img src="${coverCache.get(name)}" alt="">`);
+  }catch(e){/* 封面文件缺失就留占位 */}
+}
+
+/* ---------- 缩略图 ---------- */
+async function loadThumb(el){
+  const f=files.get(el.dataset.path);if(!f||el.querySelector("img"))return;
+  const key=f.path+"|"+f.mtime+"|"+f.size;
+  try{
+    const cached=await idbGet("thumbs",key);
+    if(cached&&cached.blob){showThumb(el,cached);return}
+    const file=await f.handle.getFile();let blob=null,dur=0;
+    if(f.type==="image"){
+      const bmp=await createImageBitmap(file);
+      blob=await drawThumb(bmp,bmp.width,bmp.height);bmp.close&&bmp.close();
+    }else if(PLAYABLE.includes(f.ext)){
+      const r=await videoThumb(file);blob=r.blob;dur=r.dur;
+    }
+    if(blob){const val={blob,dur};idbSet("thumbs",key,val);showThumb(el,val)}
+    else if(f.type==="video")el.insertAdjacentHTML("beforeend",'<span class="dur">本地播放</span>');
+  }catch(e){/* 缩略图失败留占位图标 */}
+}
+function showThumb(el,val){
+  if(!el.isConnected)return;
+  const img=document.createElement("img");img.src=URL.createObjectURL(val.blob);img.alt="";
+  el.prepend(img);
+  if(val.dur)el.insertAdjacentHTML("beforeend",`<span class="dur">▶ ${fmtDur(val.dur)}</span>`);
+}
+function drawThumb(src,w,h){
+  const scale=Math.min(1,480/Math.max(w,h));
+  const cv=document.createElement("canvas");cv.width=Math.max(1,Math.round(w*scale));cv.height=Math.max(1,Math.round(h*scale));
+  cv.getContext("2d").drawImage(src,0,0,cv.width,cv.height);
+  return new Promise(r=>cv.toBlob(r,"image/jpeg",.78));
+}
+function videoThumb(file){
+  return new Promise(resolve=>{
+    const url=URL.createObjectURL(file);const v=document.createElement("video");
+    v.muted=true;v.preload="metadata";v.src=url;let done=false;
+    const finish=async()=>{if(done)return;done=true;let blob=null;
+      try{if(v.videoWidth)blob=await drawThumb(v,v.videoWidth,v.videoHeight)}catch(e){}
+      URL.revokeObjectURL(url);resolve({blob,dur:v.duration||0})};
+    v.onloadedmetadata=()=>{try{v.currentTime=Math.min(1,(v.duration||2)*.1)}catch(e){finish()}};
+    v.onseeked=finish;v.onerror=finish;setTimeout(finish,6000);
   });
 }
-function showMain(){$('lock-screen').classList.add('hidden');$('main').classList.remove('hidden');render();}
-function openEditor(id){
-  editingId=id||null;pendingImage='';
-  const it=id?items.find(x=>x.id===id):null;
-  $('editor-title').textContent=it?'编辑收藏':'新增收藏';
-  $('f-title').value=it?it.title:'';$('f-url').value=it?it.url:'';$('f-note').value=it?it.note:'';
-  pendingImage=it?it.image||'':'';
-  updateImgPreview();
-  $('editor').classList.remove('hidden');
-  $('editor').scrollIntoView({behavior:'smooth'});
-}
-function updateImgPreview(){
-  const p=$('f-img-preview');
-  if(pendingImage){p.src=pendingImage;p.classList.remove('hidden');$('f-img-clear').classList.remove('hidden');$('f-img-name').textContent='已选图片';}
-  else{p.classList.add('hidden');$('f-img-clear').classList.add('hidden');$('f-img-name').textContent='';}
-}
-$('f-img-btn').onclick=()=>$('f-img').click();
-$('f-img-clear').onclick=()=>{pendingImage='';updateImgPreview();};
-$('f-img').onchange=()=>{
-  const file=$('f-img').files[0];if(!file)return;
-  const img=new Image();
-  img.onload=()=>{
-    const scale=Math.min(1,800/img.width);
-    const c=document.createElement('canvas');
-    c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
-    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-    pendingImage=c.toDataURL('image/jpeg',0.8);
-    URL.revokeObjectURL(img.src);updateImgPreview();
-  };
-  img.src=URL.createObjectURL(file);
-};
-$('add-btn').onclick=()=>openEditor(null);
-$('cancel-item-btn').onclick=()=>$('editor').classList.add('hidden');
-$('save-item-btn').onclick=async()=>{
-  const title=$('f-title').value.trim(),url=$('f-url').value.trim(),note=$('f-note').value.trim();
-  if(!title&&!url){msg('标题和网址至少填一个。');return;}
-  if(editingId){
-    const it=items.find(x=>x.id===editingId);
-    Object.assign(it,{title,url,note,image:pendingImage});
-  }else{
-    items.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),title,url,note,image:pendingImage,created:Date.now()});
-  }
-  $('save-item-btn').disabled=true;
-  try{await saveCipher();$('editor').classList.add('hidden');render();msg('已加密保存。',true);}
-  catch(e){msg('保存失败：'+e.message);}
-  $('save-item-btn').disabled=false;
-};
-$('search').oninput=render;
-$('lock-btn').onclick=()=>{
-  items=null;password=null;editingId=null;pendingImage='';
-  $('list').innerHTML='';$('search').value='';$('pass').value='';
-  $('main').classList.add('hidden');$('editor').classList.add('hidden');
-  $('lock-screen').classList.remove('hidden');
-  $('unlock-box').classList.remove('hidden');$('setup-box').classList.add('hidden');
-};
-$('export-btn').onclick=()=>{
-  const blob=new Blob([JSON.stringify(cipher,null,2)],{type:'application/json'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-  a.download='private-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();
-  URL.revokeObjectURL(a.href);
-};
-$('import-btn').onclick=()=>$('import-file').click();
-$('import-file').onchange=async()=>{
-  const file=$('import-file').files[0];if(!file)return;
-  try{
-    const c=JSON.parse(await file.text());
-    if(!c.salt||!c.iv||!c.data)throw new Error('不是有效的密文备份');
-    if(!confirm('导入会覆盖当前收藏库，确定吗？导入后需要用备份对应的密码重新解锁。'))return;
-    cipher=c;
-    localStorage.setItem(STORE_KEY,JSON.stringify(cipher));
-    msg('备份已导入，请锁定后用备份的密码解锁。',true);
-    $('lock-btn').click();
-  }catch(e){msg('导入失败：'+e.message);}
-};
-$('change-pass-btn').onclick=()=>$('change-pass-box').classList.toggle('hidden');
-$('chg-confirm-btn').onclick=async()=>{
-  const p1=$('chg-pass').value,p2=$('chg-pass2').value;
-  if(p1.length<8){msg('新密码至少 8 位。');return;}
-  if(p1!==p2){msg('两次输入的新密码不一致。');return;}
-  password=p1;
-  try{await saveCipher();$('chg-pass').value='';$('chg-pass2').value='';$('change-pass-box').classList.add('hidden');msg('密码已修改，收藏已用新密码重新加密。',true);}
-  catch(e){msg('修改失败：'+e.message);}
-};
-$('setup-btn').onclick=async()=>{
-  const p1=$('new-pass').value,p2=$('new-pass2').value;
-  if(p1.length<8){msg('密码至少 8 位，建议用一句只有你知道的话。');return;}
-  if(p1!==p2){msg('两次输入的密码不一致。');return;}
-  password=p1;items=[];
-  $('setup-btn').disabled=true;
-  try{await saveCipher();showMain();msg('收藏库已创建，点「＋ 新增收藏」加第一条吧。',true);}
-  catch(e){msg('创建失败：'+e.message);password=null;items=null;}
-  $('setup-btn').disabled=false;
-};
-async function unlock(){
-  const pass=$('pass').value;
-  if(!pass){msg('请输入隐私密码。');return;}
-  $('unlock-btn').disabled=true;$('lock-hint').textContent='解锁中（密钥派生需要一两秒）…';
-  try{
-    items=await decryptItems(pass,cipher);
-    password=pass;$('pass').value='';$('lock-hint').textContent='';
-    showMain();
-  }catch(e){
-    $('lock-hint').textContent='';
-    msg('密码不对，解不开。再想想，密码没有找回方式。');
-  }
-  $('unlock-btn').disabled=false;
-}
-$('unlock-btn').onclick=unlock;
-$('pass').addEventListener('keydown',e=>{if(e.key==='Enter')unlock();});
 
-(async()=>{
-  if(!crypto.subtle){msg('这个浏览器不支持 WebCrypto 加密，请用较新的浏览器并通过 https 打开。');return;}
-  const exists=loadCipher();
-  $('lock-screen').classList.remove('hidden');
-  if(exists){$('unlock-box').classList.remove('hidden');$('pass').focus();}
-  else{$('setup-box').classList.remove('hidden');$('new-pass').focus();}
+/* ---------- 查看器 ---------- */
+async function openViewer(idx){
+  viewerIdx=idx;const f=filtered[idx];if(!f)return;
+  $("#viewer").classList.remove("hidden");
+  $("#v-name").textContent=f.name;
+  $("#v-path").textContent=f.path+" · "+fmtSize(f.size);
+  $("#v-fav").textContent=peekMeta(f.path).fav?"⭐ 已收藏":"☆ 收藏";
+  const box=$("#v-content");box.innerHTML='<div class="noplay">加载中…</div>';
+  try{
+    const file=await f.handle.getFile();const url=URL.createObjectURL(file);
+    if(f.type==="image")box.innerHTML=`<img src="${url}" alt="${esc(f.name)}">`;
+    else if(PLAYABLE.includes(f.ext))box.innerHTML=`<video src="${url}" controls autoplay playsinline></video>`;
+    else box.innerHTML=`<div class="noplay">🎬<br>这个格式（.${f.ext}）浏览器播不了<br>请在资源管理器里用本地播放器打开：<br>${esc(f.path)}</div>`;
+  }catch(e){box.innerHTML='<div class="noplay">读取文件失败：'+esc(e.message)+"</div>"}
+}
+function closeViewer(){$("#viewer").classList.add("hidden");$("#v-content").innerHTML="";viewerIdx=-1}
+$("#v-close").onclick=closeViewer;
+$("#v-prev").onclick=()=>{if(viewerIdx>0)openViewer(viewerIdx-1)};
+$("#v-next").onclick=()=>{if(viewerIdx<filtered.length-1)openViewer(viewerIdx+1)};
+$("#v-fav").onclick=()=>{const f=filtered[viewerIdx];const m=meta(f.path);m.fav=!m.fav;saveData();$("#v-fav").textContent=m.fav?"⭐ 已收藏":"☆ 收藏";renderSidebar();refreshCard(f.path)};
+$("#v-edit").onclick=()=>editMeta([filtered[viewerIdx].path],true);
+$("#v-del").onclick=async()=>{const f=filtered[viewerIdx];if(await deleteFiles([f.path],true)){closeViewer();applyFilter()}};
+document.addEventListener("keydown",e=>{
+  if($("#viewer").classList.contains("hidden"))return;
+  if(e.key==="Escape")closeViewer();
+  if(e.key==="ArrowLeft")$("#v-prev").click();
+  if(e.key==="ArrowRight")$("#v-next").click();
+});
+function refreshCard(path){
+  const card=$(`#grid .card[data-path="${CSS.escape(path)}"]`);if(!card)return;
+  const f=files.get(path);if(!f)return;
+  const idx=filtered.indexOf(f);const tmp=document.createElement("div");tmp.innerHTML=mediaCard(f,idx);
+  const fresh=tmp.firstElementChild;card.replaceWith(fresh);
+  const th=fresh.querySelector(".thumb[data-path]");if(th)thumbObserver.observe(th);bindCards();
+}
+
+/* ---------- 分类/标签编辑（单个与批量共用） ---------- */
+function openModal(html){
+  $("#modal-root").innerHTML=`<div class="modal-bg"><div class="modal">${html}</div></div>`;
+  $(".modal-bg").onclick=e=>{if(e.target.classList.contains("modal-bg"))closeModal()};
+}
+function closeModal(){$("#modal-root").innerHTML=""}
+function catChecks(selectedIds){
+  if(!data.categories.length)return '<span style="font-size:.86rem;color:var(--ink-faint)">还没有分类，先在左侧栏点 ＋ 新建</span>';
+  return data.categories.map(c=>`<label><input type="checkbox" class="cat-check" value="${c.id}" ${selectedIds.includes(c.id)?"checked":""}>${esc(c.name)}</label>`).join("");
+}
+function editMeta(paths,fromViewer){
+  const single=paths.length===1;const m0=single?peekMeta(paths[0]):{cats:[],tags:[],fav:false};
+  openModal(`<h2>${single?"分类 / 标签":"批量分类 / 标签（"+paths.length+" 个文件）"}</h2>
+    ${single?`<div style="font-size:.86rem;color:var(--ink-faint);word-break:break-all">${esc(paths[0])}</div>`:""}
+    <label>自定义分类（不动硬盘文件夹）</label><div class="check-row">${catChecks(m0.cats||[])}</div>
+    <label>标签（逗号或空格分隔${single?"":"，将追加到每个文件"}）</label>
+    <input class="field" id="m-tags" value="${esc((m0.tags||[]).join(" "))}" placeholder="例如：收藏 壁纸">
+    <label style="display:flex;align-items:center;gap:6px;font-weight:500"><input type="checkbox" id="m-fav" ${m0.fav?"checked":""} style="accent-color:var(--pink-deep)">⭐ 收藏${single?"":"（勾选则全部收藏）"}</label>
+    <div class="modal-ops"><button class="btn ghost" id="m-cancel">取消</button><button class="btn" id="m-ok">保存</button></div>`);
+  $("#m-cancel").onclick=closeModal;
+  $("#m-ok").onclick=()=>{
+    const cats=$$(".cat-check").filter(x=>x.checked).map(x=>x.value);
+    const tags=$("#m-tags").value.split(/[\s,，]+/).filter(Boolean);
+    for(const p of paths){
+      const m=meta(p);const f=files.get(p);if(f){m.name=f.name;m.size=f.size}
+      if(single){m.cats=cats;m.tags=tags;m.fav=$("#m-fav").checked}
+      else{m.cats=[...new Set([...(m.cats||[]),...cats])];m.tags=[...new Set([...(m.tags||[]),...tags])];if($("#m-fav").checked)m.fav=true}
+    }
+    saveData();closeModal();renderSidebar();
+    if(fromViewer&&viewerIdx>=0)$("#v-fav").textContent=peekMeta(filtered[viewerIdx].path).fav?"⭐ 已收藏":"☆ 收藏";
+    paths.forEach(refreshCard);toast("已保存分类/标签");
+  };
+}
+
+/* ---------- 删除（真删除） ---------- */
+async function deleteFiles(paths,skipRefresh){
+  const names=paths.map(p=>files.get(p)?.name||p);
+  if(!confirm("确定要从硬盘上真删除这 "+paths.length+" 个文件吗？\n\n"+names.slice(0,8).join("\n")+(names.length>8?"\n…等共 "+names.length+" 个":"")+"\n\n删除后不进回收站，不可恢复！"))return false;
+  let ok=0,fail=0;
+  for(const p of paths){
+    const f=files.get(p);if(!f)continue;
+    try{await f.parent.removeEntry(f.name);files.delete(p);delete data.mediaMeta[p];ok++}
+    catch(e){fail++;toast("删除失败 "+f.name+"："+e.message,6000)}
+  }
+  saveData();renderSidebar();
+  if(!skipRefresh)applyFilter();
+  toast("已删除 "+ok+" 个文件"+(fail?"，失败 "+fail+" 个":""));
+  return ok>0;
+}
+
+/* ---------- 批量栏 ---------- */
+function updateBatchBar(){
+  const bar=$("#batchbar");
+  if(!selected.size){bar.classList.add("hidden");bar.innerHTML="";return}
+  bar.classList.remove("hidden");
+  bar.innerHTML=`<b>已选 ${selected.size} 个</b>
+    <button class="btn blue small" id="b-edit">批量分类/标签</button>
+    <button class="btn danger small" id="b-del">删除文件</button>
+    <button class="btn ghost small" id="b-clear">取消选择</button>`;
+  $("#b-edit").onclick=()=>editMeta([...selected]);
+  $("#b-del").onclick=()=>deleteFiles([...selected]);
+  $("#b-clear").onclick=()=>{selected.clear();updateBatchBar();applyFilter()};
+}
+
+/* ---------- 导入文件 ---------- */
+$("#btn-import").onclick=()=>{
+  let dest="根目录";
+  if(view.kind==="folder")dest="文件夹「"+(view.folder||"根目录")+"」";
+  if(view.kind==="cat")dest="根目录，并自动打上分类「"+catName(view.cat)+"」";
+  if(!confirm("导入的文件将写入："+dest+"\n继续选择文件？"))return;
+  $("#file-picker").click();
+};
+$("#file-picker").onchange=async e=>{
+  const list=[...e.target.files];e.target.value="";if(!list.length)return;
+  const destDir=view.kind==="folder"?view.folder:"";
+  const destHandle=dirHandles.get(destDir)||rootHandle;
+  let ok=0,skip=0;
+  for(const file of list){
+    const ext=(file.name.split(".").pop()||"").toLowerCase();
+    const type=IMG_EXT.includes(ext)?"image":VID_EXT.includes(ext)?"video":null;
+    if(!type){skip++;continue}
+    try{
+      const fh=await destHandle.getFileHandle(file.name,{create:true});
+      const w=await fh.createWritable();await w.write(file);await w.close();
+      const path=destDir?destDir+"/"+file.name:file.name;
+      files.set(path,{path,name:file.name,dir:destDir,ext,type,size:file.size,mtime:file.lastModified,handle:fh,parent:destHandle});
+      if(view.kind==="cat"){const m=meta(path);m.cats=[...new Set([...(m.cats||[]),view.cat])];m.name=file.name;m.size=file.size}
+      ok++;
+    }catch(err){skip++;toast("导入失败 "+file.name+"："+err.message,6000)}
+  }
+  saveData();renderSidebar();applyFilter();
+  toast("导入完成："+ok+" 个"+(skip?"，跳过 "+skip+" 个（非图片/视频或失败）":""));
+};
+
+/* ---------- 网址收藏 ---------- */
+let pendingCoverFile=null;
+function editBookmark(id){
+  const b=id?data.bookmarks.find(x=>x.id===id):{url:"",title:"",note:"",cover:"",cats:[],tags:[],fav:false};
+  pendingCoverFile=null;
+  openModal(`<h2>${id?"编辑网址":"新增网址收藏"}</h2>
+    <label>网址 *</label><input class="field" id="bm-url" value="${esc(b.url)}" placeholder="https://…">
+    <label>标题</label><input class="field" id="bm-title" value="${esc(b.title)}" placeholder="这个网站叫什么">
+    <label>说明信息（你自己补充）</label><textarea class="field" id="bm-note" placeholder="账号、用途、备注…">${esc(b.note)}</textarea>
+    <label>封面图（自己上传）</label>
+    <img class="cover-preview ${b.cover?"":"hidden"}" id="bm-cover-img" alt="">
+    <button class="btn ghost small" id="bm-cover-btn" style="margin-top:8px">🖼️ 选择封面图</button>
+    <label>分类</label><div class="check-row">${catChecks(b.cats||[])}</div>
+    <label>标签（逗号或空格分隔）</label><input class="field" id="bm-tags" value="${esc((b.tags||[]).join(" "))}">
+    <label style="display:flex;align-items:center;gap:6px;font-weight:500"><input type="checkbox" id="bm-fav" ${b.fav?"checked":""} style="accent-color:var(--pink-deep)">⭐ 收藏</label>
+    <div class="err" id="bm-err"></div>
+    <div class="modal-ops"><button class="btn ghost" id="bm-cancel">取消</button><button class="btn" id="bm-ok">保存</button></div>`);
+  if(b.cover)loadCoverInto($("#bm-cover-img"),b.cover);
+  $("#bm-cover-btn").onclick=()=>$("#cover-picker").click();
+  $("#cover-picker").onchange=e=>{
+    const f=e.target.files[0];e.target.value="";if(!f)return;pendingCoverFile=f;
+    const img=$("#bm-cover-img");img.src=URL.createObjectURL(f);img.classList.remove("hidden");
+  };
+  $("#bm-cancel").onclick=closeModal;
+  $("#bm-ok").onclick=async()=>{
+    let url=$("#bm-url").value.trim();
+    if(!url){$("#bm-err").textContent="网址不能为空";return}
+    if(!/^https?:\/\//i.test(url))url="https://"+url;
+    const rec=id?b:{id:"b"+Date.now().toString(36),created:Date.now(),cover:""};
+    rec.url=url;rec.title=$("#bm-title").value.trim();rec.note=$("#bm-note").value.trim();
+    rec.cats=$$(".cat-check").filter(x=>x.checked).map(x=>x.value);
+    rec.tags=$("#bm-tags").value.split(/[\s,，]+/).filter(Boolean);
+    rec.fav=$("#bm-fav").checked;
+    if(pendingCoverFile){
+      try{
+        const ext=(pendingCoverFile.name.split(".").pop()||"jpg").toLowerCase();
+        const name=rec.id+"-"+Date.now().toString(36)+"."+ext;
+        const fh=await coversHandle.getFileHandle(name,{create:true});
+        const w=await fh.createWritable();await w.write(pendingCoverFile);await w.close();
+        if(rec.cover)try{await coversHandle.removeEntry(rec.cover)}catch(e){}
+        rec.cover=name;coverCache.delete(name);
+      }catch(e){$("#bm-err").textContent="封面图保存失败："+e.message;return}
+    }
+    if(!id)data.bookmarks.unshift(rec);
+    saveData();closeModal();renderSidebar();applyFilter();toast("网址收藏已保存");
+  };
+}
+async function loadCoverInto(img,name){
+  try{
+    if(!coverCache.has(name)){const fh=await coversHandle.getFileHandle(name);coverCache.set(name,URL.createObjectURL(await fh.getFile()))}
+    img.src=coverCache.get(name);
+  }catch(e){}
+}
+$("#btn-add-bookmark").onclick=()=>editBookmark(null);
+
+/* ---------- 顶栏 ---------- */
+function switchTab(tab){
+  view.tab=tab;view.kind="all";view.tag=null;
+  $("#tab-media").classList.toggle("on",tab==="media");
+  $("#tab-bookmarks").classList.toggle("on",tab==="bookmarks");
+  renderSidebar();applyFilter();
+}
+$("#tab-media").onclick=()=>switchTab("media");
+$("#tab-bookmarks").onclick=()=>switchTab("bookmarks");
+let searchTimer;$("#search").oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(applyFilter,250)};
+$("#sort").onchange=applyFilter;
+$("#btn-rescan").onclick=scan;
+$("#btn-menu").onclick=()=>$("#sidebar").classList.toggle("open");
+$("#btn-lock").onclick=()=>{
+  closeViewer();closeModal();selected.clear();files=new Map();filtered=[];
+  $("#grid").innerHTML="";$("#app").classList.add("hidden");$("#gate").classList.remove("hidden");
+  $("#gate-step-folder").classList.add("hidden");$("#gate-step-pass").classList.remove("hidden");
+  $("#pass1").value="";$("#pass2").classList.add("hidden");
+  $("#pass-hint").textContent="已锁定。输入隐私密码重新进入（文件夹已授权）。";
+  $("#btn-unlock").textContent="解锁进入";
+};
+$("#btn-changepass").onclick=()=>{
+  openModal(`<h2>修改隐私密码</h2>
+    <label>当前密码</label><input class="field" type="password" id="cp-old">
+    <label>新密码（至少 8 位）</label><input class="field" type="password" id="cp-new">
+    <label>再输入一次新密码</label><input class="field" type="password" id="cp-new2">
+    <div class="err" id="cp-err"></div>
+    <div class="modal-ops"><button class="btn ghost" id="cp-cancel">取消</button><button class="btn" id="cp-ok">确认修改</button></div>`);
+  $("#cp-cancel").onclick=closeModal;
+  $("#cp-ok").onclick=async()=>{
+    const old=$("#cp-old").value,nw=$("#cp-new").value,nw2=$("#cp-new2").value;
+    if(await hashPass(old,data.password.salt,data.password.iter)!==data.password.hash){$("#cp-err").textContent="当前密码不对";return}
+    if(nw.length<8){$("#cp-err").textContent="新密码至少 8 位";return}
+    if(nw!==nw2){$("#cp-err").textContent="两次新密码不一致";return}
+    data.password=await makePassRecord(nw);saveData(true);closeModal();toast("密码已修改");
+  };
+};
+
+/* ---------- 进入流程 ---------- */
+async function enterWithFolder(handle){
+  rootHandle=handle;
+  await loadData();
+  $("#gate-step-folder").classList.add("hidden");
+  $("#gate-step-pass").classList.remove("hidden");
+  const isNew=!data.password;
+  $("#pass-hint").textContent=isNew
+    ?"首次使用：给秘密空间设置一个隐私密码（至少 8 位），之后每次进入都要输入。密码忘了无法找回，请记牢。"
+    :"文件夹「"+handle.name+"」已授权，输入隐私密码进入。";
+  $("#pass2").classList.toggle("hidden",!isNew);
+  $("#btn-unlock").textContent=isNew?"设置密码并进入":"解锁进入";
+  $("#pass1").value="";$("#pass2").value="";$("#gate-err2").textContent="";
+  $("#pass1").focus();
+}
+$("#btn-unlock").onclick=async()=>{
+  const p1=$("#pass1").value,err=$("#gate-err2");err.textContent="";
+  if(!data.password){
+    if(p1.length<8){err.textContent="密码至少 8 位";return}
+    if(p1!==$("#pass2").value){err.textContent="两次输入不一致";return}
+    data.password=await makePassRecord(p1);saveData(true);
+  }else{
+    if(await hashPass(p1,data.password.salt,data.password.iter)!==data.password.hash){err.textContent="密码不对，再试一次";return}
+  }
+  $("#gate").classList.add("hidden");$("#app").classList.remove("hidden");
+  $("#pass1").value="";
+  renderSidebar();await scan();
+};
+$("#pass1").addEventListener("keydown",e=>{if(e.key==="Enter")$("#btn-unlock").click()});
+$("#pass2").addEventListener("keydown",e=>{if(e.key==="Enter")$("#btn-unlock").click()});
+$("#btn-back-folder").onclick=()=>{
+  $("#gate-step-pass").classList.add("hidden");$("#gate-step-folder").classList.remove("hidden");
+};
+async function pickFolder(){
+  try{
+    const h=await showDirectoryPicker({mode:"readwrite"});
+    await idbSet("kv","rootHandle",h);
+    await enterWithFolder(h);
+  }catch(e){if(e.name!=="AbortError")$("#gate-err1").textContent="授权失败："+e.message}
+}
+$("#btn-pick").onclick=pickFolder;
+(async function init(){
+  if(!window.showDirectoryPicker){
+    $("#gate-unsupported").classList.remove("hidden");
+    $("#btn-pick").disabled=true;return;
+  }
+  try{if(localStorage.getItem("pichhome_private_v1"))$("#gate-old").classList.remove("hidden")}catch(e){}
+  const saved=await idbGet("kv","rootHandle");
+  if(saved){
+    const btn=$("#btn-continue");
+    btn.textContent="📂 继续打开「"+saved.name+"」";
+    btn.classList.remove("hidden");
+    btn.onclick=async()=>{
+      try{
+        const perm=await saved.requestPermission({mode:"readwrite"});
+        if(perm!=="granted"){$("#gate-err1").textContent="未获得授权，请点下方重新选择文件夹";return}
+        await enterWithFolder(saved);
+      }catch(e){$("#gate-err1").textContent="打开失败（硬盘可能没解锁或盘符变了）："+e.message+"。请重新选择文件夹。"}
+    };
+  }
 })();
 </script>
 </body>
