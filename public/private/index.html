@@ -196,7 +196,7 @@ body.multi .card{cursor:pointer}
     </div>
     <input class="search" id="search" placeholder="搜索文件名 / 标签 / 说明…">
     <div class="top-actions">
-      <span class="save-state" id="save-state"></span>
+      <span class="save-state" id="sync-state"></span><span class="save-state" id="save-state"></span>
       <button class="btn ghost small" id="btn-info" title="显示文件名等信息">ℹ️ 显示信息</button>
       <button class="btn ghost small" id="btn-multi" title="多选模式">☑️ 多选</button>
       <button class="btn ghost small" id="btn-rescan">↻ 重新扫描</button>
@@ -313,32 +313,107 @@ function saveData(immediate){
   if(immediate)run();else saveTimer=setTimeout(run,600);
 }
 
-/* ---------- 扫描 ---------- */
-async function scan(){
-  const bar=$("#scanbar");bar.classList.remove("hidden");
-  const found=new Map();dirHandles=new Map([["",rootHandle]]);
+/* ---------- 索引缓存 + 扫描 ---------- */
+let scanning=false,scanGen=0;
+function setSync(t){const el=$("#sync-state");if(el)el.textContent=t}
+function entryFromIndex(path,size,mtime){
+  const name=path.split("/").pop(),dir=path.includes("/")?path.slice(0,path.lastIndexOf("/")):"";
+  const ext=(name.split(".").pop()||"").toLowerCase();
+  return {path,name,dir,ext,type:IMG_EXT.includes(ext)?"image":"video",size,mtime,handle:null,parent:null};
+}
+async function loadIndexCache(){
+  try{
+    const fh=await dataDirHandle.getFileHandle("index.json");
+    const idx=JSON.parse(await (await fh.getFile()).text());
+    if(!idx||!Array.isArray(idx.files))return false;
+    const m=new Map();
+    for(const row of idx.files){
+      if(!Array.isArray(row)||typeof row[0]!=="string")continue;
+      const e=entryFromIndex(row[0],row[1]||0,row[2]||0);
+      if(IMG_EXT.includes(e.ext)||VID_EXT.includes(e.ext))m.set(e.path,e);
+    }
+    files=m;dirHandles=new Map([["",rootHandle]]);
+    return true;
+  }catch(e){return false}
+}
+let indexSaveTimer=null;
+function saveIndex(immediate){
+  clearTimeout(indexSaveTimer);
+  const run=async()=>{
+    try{
+      const fh=await dataDirHandle.getFileHandle("index.json",{create:true});
+      const w=await fh.createWritable();
+      await w.write(JSON.stringify({version:1,updated:Date.now(),files:[...files.values()].map(f=>[f.path,f.size,f.mtime])}));
+      await w.close();
+    }catch(e){/* 索引写失败不影响使用，下次全量扫描 */}
+  };
+  if(immediate)run();else indexSaveTimer=setTimeout(run,800);
+}
+/* 句柄按路径懒解析并缓存 */
+async function resolveDir(dir){
+  if(!dir)return rootHandle;
+  if(dirHandles.has(dir))return dirHandles.get(dir);
+  let cur=rootHandle,curPath="";
+  for(const part of dir.split("/")){
+    cur=await cur.getDirectoryHandle(part);
+    curPath=curPath?curPath+"/"+part:part;
+    dirHandles.set(curPath,cur);
+  }
+  return cur;
+}
+async function resolveFileHandle(f){
+  if(f.handle)return f.handle;
+  f.parent=await resolveDir(f.dir);
+  f.handle=await f.parent.getFileHandle(f.name);
+  return f.handle;
+}
+async function scan(opts={}){
+  if(scanning)return;
+  scanning=true;const gen=scanGen;
+  const background=!!opts.background;
+  const bar=$("#scanbar");
+  if(background)setSync("同步中…");
+  else{bar.classList.remove("hidden");bar.textContent="扫描中…"}
+  const found=new Map();const newDirs=new Map([["",rootHandle]]);
   const stack=[{handle:rootHandle,dir:""}];let n=0;
-  while(stack.length){
-    const {handle,dir}=stack.pop();
-    let entries;try{entries=handle.values()}catch(e){continue}
-    for await(const e of entries){
-      if(e.kind==="directory"){
-        if(dir===""&&e.name===DATA_DIR)continue;
-        const p=dir?dir+"/"+e.name:e.name;dirHandles.set(p,e);stack.push({handle:e,dir:p});
-      }else{
-        const ext=(e.name.split(".").pop()||"").toLowerCase();
-        const type=IMG_EXT.includes(ext)?"image":VID_EXT.includes(ext)?"video":null;
-        if(!type)continue;
-        try{
-          const f=await e.getFile();
-          const path=dir?dir+"/"+e.name:e.name;
-          found.set(path,{path,name:e.name,dir,ext,type,size:f.size,mtime:f.lastModified,handle:e,parent:handle});
-          if(++n%200===0){bar.textContent="扫描中… 已找到 "+n+" 个媒体文件";await new Promise(r=>setTimeout(r))}
-        }catch(err){/* 单个文件读不了就跳过 */}
+  try{
+    while(stack.length){
+      if(gen!==scanGen)return; // 已锁定，放弃本次扫描
+      const {handle,dir}=stack.pop();
+      let entries;try{entries=handle.values()}catch(e){continue}
+      for await(const e of entries){
+        if(e.kind==="directory"){
+          if(dir===""&&e.name===DATA_DIR)continue;
+          const p=dir?dir+"/"+e.name:e.name;newDirs.set(p,e);stack.push({handle:e,dir:p});
+        }else{
+          const ext=(e.name.split(".").pop()||"").toLowerCase();
+          const type=IMG_EXT.includes(ext)?"image":VID_EXT.includes(ext)?"video":null;
+          if(!type)continue;
+          try{
+            const f=await e.getFile();
+            const path=dir?dir+"/"+e.name:e.name;
+            found.set(path,{path,name:e.name,dir,ext,type,size:f.size,mtime:f.lastModified,handle:e,parent:handle});
+            if(++n%200===0){if(!background)bar.textContent="扫描中… 已找到 "+n+" 个媒体文件";await new Promise(r=>setTimeout(r))}
+          }catch(err){/* 单个文件读不了就跳过 */}
+        }
       }
     }
+  }finally{
+    scanning=false;
+    if(!background)bar.classList.add("hidden");
   }
-  files=found;
+  if(gen!==scanGen)return;
+  // 与现有列表比对差异；未变化的文件保留原对象（缩略图/查看器不受影响）
+  let added=0,removed=0,changed=0;
+  for(const [path,nf] of found){
+    const old=files.get(path);
+    if(!old)added++;
+    else if(old.size!==nf.size||old.mtime!==nf.mtime){changed++;files.set(path,nf)}
+    else{old.handle=nf.handle;old.parent=nf.parent}
+    if(!old)files.set(path,nf);
+  }
+  for(const path of [...files.keys()])if(!found.has(path)){files.delete(path);removed++}
+  dirHandles=newDirs;
   // 元数据重匹配：路径消失的按 文件名+大小 找新路径
   let rematched=0;
   for(const path of Object.keys(data.mediaMeta)){
@@ -351,13 +426,23 @@ async function scan(){
       }
     }
   }
-  // 给已有元数据补文件名/大小，供以后重匹配
   for(const [path,m] of Object.entries(data.mediaMeta)){const f=files.get(path);if(f){m.name=f.name;m.size=f.size}}
   if(rematched)saveData();
-  bar.classList.add("hidden");
-  const stale=Object.keys(data.mediaMeta).filter(p=>!files.has(p)).length;
-  toast("扫描完成：共 "+files.size+" 个媒体文件"+(rematched?"，自动找回 "+rematched+" 个分类记录":"")+(stale?"，有 "+stale+" 条失效记录（左侧底部可清理）":""));
-  renderSidebar();applyFilter();
+  saveIndex(true);
+  const now=new Date(),hh=String(now.getHours()).padStart(2,"0"),mm=String(now.getMinutes()).padStart(2,"0");
+  setSync("已同步 "+hh+":"+mm);
+  const diff=added+removed+changed;
+  if(background){
+    if(diff){
+      renderSidebar();
+      if($("#viewer").classList.contains("hidden")){const y=window.scrollY;applyFilter();window.scrollTo(0,y)}
+      toast("已同步：新增 "+added+"，移除 "+removed+"，变化 "+changed);
+    }else renderSidebar();
+  }else{
+    const stale=Object.keys(data.mediaMeta).filter(p=>!files.has(p)).length;
+    toast("扫描完成：共 "+files.size+" 个媒体文件"+(rematched?"，自动找回 "+rematched+" 个分类记录":"")+(stale?"，有 "+stale+" 条失效记录（左侧底部可清理）":""));
+    renderSidebar();applyFilter();
+  }
 }
 
 /* ---------- 筛选 ---------- */
@@ -445,7 +530,8 @@ function renderSidebar(){
     h+=sideItem("all","🗂️ 全部",c.all)+sideItem("image","🖼️ 图片",c.image)+sideItem("video","🎬 视频",c.video)
       +sideItem("fav","⭐ 我的收藏",c.fav)+sideItem("uncat","📭 未分类",c.uncat);
     h+=`<div class="side-title">文件夹 <span class="script">folders</span></div>`;
-    const dirs=[...dirHandles.keys()].filter(d=>c.folder[d]).sort((a,b)=>a.localeCompare(b,"zh"));
+    const dirSet=new Set(dirHandles.keys());for(const f of files.values()){let d=f.dir;while(true){dirSet.add(d);if(!d)break;d=d.includes("/")?d.slice(0,d.lastIndexOf("/")):""}}
+    const dirs=[...dirSet].filter(d=>c.folder[d]).sort((a,b)=>a.localeCompare(b,"zh"));
     for(const d of dirs){
       const depth=d?d.split("/").length:0;
       h+=sideItem("folder","&nbsp;".repeat(depth*2)+"📁 "+esc(d?d.split("/").pop():"根目录"),c.folder[d],d);
@@ -577,7 +663,7 @@ async function loadThumb(el){
   try{
     const cached=await idbGet("thumbs",key);
     if(cached&&cached.blob){showThumb(el,cached);return}
-    const file=await f.handle.getFile();let blob=null,dur=0;
+    const file=await (await resolveFileHandle(f)).getFile();let blob=null,dur=0;
     if(f.type==="image"){
       const bmp=await createImageBitmap(file);
       blob=await drawThumb(bmp,bmp.width,bmp.height);bmp.close&&bmp.close();
@@ -621,7 +707,7 @@ async function openViewer(idx){
   $("#v-fav").textContent=peekMeta(f.path).fav?"⭐ 已收藏":"☆ 收藏";
   const box=$("#v-content");box.innerHTML='<div class="noplay">加载中…</div>';
   try{
-    const file=await f.handle.getFile();const url=URL.createObjectURL(file);
+    const file=await (await resolveFileHandle(f)).getFile();const url=URL.createObjectURL(file);
     if(f.type==="image")box.innerHTML=`<img src="${url}" alt="${esc(f.name)}">`;
     else if(PLAYABLE.includes(f.ext))box.innerHTML=`<video src="${url}" controls autoplay playsinline></video>`;
     else box.innerHTML=`<div class="noplay">🎬<br>这个格式（.${f.ext}）浏览器播不了<br>请在资源管理器里用本地播放器打开：<br>${esc(f.path)}</div>`;
@@ -717,10 +803,10 @@ async function deleteFiles(paths,skipRefresh){
   let ok=0,fail=0;
   for(const p of paths){
     const f=files.get(p);if(!f)continue;
-    try{await f.parent.removeEntry(f.name);files.delete(p);delete data.mediaMeta[p];ok++}
+    try{const parent=f.parent||await resolveDir(f.dir);await parent.removeEntry(f.name);files.delete(p);delete data.mediaMeta[p];ok++}
     catch(e){fail++;toast("删除失败 "+f.name+"："+e.message,6000)}
   }
-  saveData();renderSidebar();
+  saveData();saveIndex();renderSidebar();
   if(!skipRefresh)applyFilter();
   toast("已删除 "+ok+" 个文件"+(fail?"，失败 "+fail+" 个":""));
   return ok>0;
@@ -751,7 +837,7 @@ $("#btn-import").onclick=()=>{
 $("#file-picker").onchange=async e=>{
   const list=[...e.target.files];e.target.value="";if(!list.length)return;
   const destDir=view.kind==="folder"?view.folder:"";
-  const destHandle=dirHandles.get(destDir)||rootHandle;
+  let destHandle;try{destHandle=await resolveDir(destDir)}catch(e){toast("目标文件夹不存在，请先重新扫描",6000);return}
   let ok=0,skip=0;
   for(const file of list){
     const ext=(file.name.split(".").pop()||"").toLowerCase();
@@ -766,7 +852,7 @@ $("#file-picker").onchange=async e=>{
       ok++;
     }catch(err){skip++;toast("导入失败 "+file.name+"："+err.message,6000)}
   }
-  saveData();renderSidebar();applyFilter();
+  saveData();saveIndex();renderSidebar();applyFilter();
   toast("导入完成："+ok+" 个"+(skip?"，跳过 "+skip+" 个（非图片/视频或失败）":""));
 };
 
@@ -836,10 +922,10 @@ $("#tab-media").onclick=()=>switchTab("media");
 $("#tab-bookmarks").onclick=()=>switchTab("bookmarks");
 let searchTimer;$("#search").oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(applyFilter,250)};
 $("#sort").onchange=applyFilter;
-$("#btn-rescan").onclick=scan;
+$("#btn-rescan").onclick=()=>scan();
 $("#btn-menu").onclick=()=>$("#sidebar").classList.toggle("open");
 $("#btn-lock").onclick=()=>{
-  closeViewer();closeModal();selected.clear();files=new Map();filtered=[];
+  scanGen++;scanning=false;setSync("");closeViewer();closeModal();selected.clear();files=new Map();dirHandles=new Map();filtered=[];
   $("#grid").innerHTML="";$("#app").classList.add("hidden");$("#gate").classList.remove("hidden");
   $("#gate-step-folder").classList.add("hidden");$("#gate-step-pass").classList.remove("hidden");
   $("#pass1").value="";$("#pass2").classList.add("hidden");
@@ -889,7 +975,10 @@ $("#btn-unlock").onclick=async()=>{
   }
   $("#gate").classList.add("hidden");$("#app").classList.remove("hidden");
   $("#pass1").value="";
-  renderSidebar();await scan();
+  const hasCache=await loadIndexCache();
+  renderSidebar();applyFilter();
+  if(hasCache){setSync("同步中…");scan({background:true})}
+  else await scan();
 };
 $("#pass1").addEventListener("keydown",e=>{if(e.key==="Enter")$("#btn-unlock").click()});
 $("#pass2").addEventListener("keydown",e=>{if(e.key==="Enter")$("#btn-unlock").click()});
