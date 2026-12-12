@@ -39,7 +39,8 @@
 
   var bar = document.createElement('div');
   bar.id = 'edit-bar';
-  bar.innerHTML = '<span class="hint" id="edit-hint"></span><button class="ghost" id="edit-toggle">✏️ 编辑此页</button><button id="edit-save" style="display:none">保存修改</button>';
+  bar.innerHTML = '<span class="hint" id="edit-hint"></span><button class="ghost" id="edit-private" title="秘密空间">🔒 秘密空间</button><button class="ghost" id="edit-toggle">✏️ 编辑此页</button><button id="edit-save" style="display:none">保存修改</button>';
+  bar.querySelector('#edit-private').onclick = function () { location.href = '/private/'; };
   document.body.appendChild(bar);
   var toggle = bar.querySelector('#edit-toggle'), saveBtn = bar.querySelector('#edit-save'), hint = bar.querySelector('#edit-hint');
 
