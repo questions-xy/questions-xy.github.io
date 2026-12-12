@@ -165,6 +165,11 @@ body.drag-selecting .card{cursor:crosshair}
 .check-row{display:flex;flex-wrap:wrap;gap:8px}
 .check-row label{display:flex;align-items:center;gap:5px;margin:0;font-weight:500;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 13px;cursor:pointer}
 .check-row input{accent-color:var(--pink-deep)}
+.cat-add-row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.cat-add-row .field{margin:0;width:auto}
+.cat-add-row .cat-add-name{flex:1.2 1 150px}
+.cat-add-row .cat-add-parent{flex:1 1 140px}
+.cat-add-row .cat-add-btn{white-space:nowrap}
 .modal-ops{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
 .cover-preview{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;border:1px solid var(--line);background:var(--blue-soft);display:block}
 .cover-zone{border:1.5px dashed var(--line);border-radius:16px;padding:10px;background:#fff;transition:.15s}
@@ -1026,18 +1031,57 @@ function importFolderToCategory(folder){
   setTimeout(()=>{const el=$("#imp-name");el.focus();el.select()},50);
 }
 function catChecks(selectedIds){
-  if(!data.categories.length)return '<span style="font-size:.86rem;color:var(--ink-faint)">还没有分类，先在左侧栏点 ＋ 新建</span>';
+  if(!data.categories.length)return '<span style="font-size:.86rem;color:var(--ink-faint)">还没有分类，在下面直接新增</span>';
   return catTreeFlat().map(({cat:c,depth})=>`<label style="margin-left:${depth*20}px"><input type="checkbox" class="cat-check" value="${c.id}" ${selectedIds.includes(c.id)?"checked":""}>${depth?"└ ":"🏷️ "}${esc(c.name)}</label>`).join("");
+}
+/* 分类选择器：勾选列表 + 现场新增分级（单个/批量/网址收藏共用） */
+function catPickerHTML(selectedIds){
+  // 默认上级：已勾选分类中最深的一个（同深取靠后的），没勾选则顶级
+  let defParent=null,defDepth=-1;
+  for(const {cat,depth} of catTreeFlat())if(selectedIds.includes(cat.id)&&depth>=defDepth){defDepth=depth;defParent=cat.id}
+  return `<div class="check-row cat-tree cat-picker-list">${catChecks(selectedIds)}</div>
+    <div class="cat-add-row">
+      <input class="field cat-add-name" placeholder="＋ 新增分类名称">
+      <select class="field cat-add-parent" title="上级分类">${parentOptions(null,defParent)}</select>
+      <button type="button" class="btn blue small cat-add-btn">添加</button>
+    </div>`;
+}
+function bindCatPicker(){
+  const nameEl=$(".cat-add-name"),parentEl=$(".cat-add-parent"),btn=$(".cat-add-btn"),list=$(".cat-picker-list");
+  if(!nameEl||!btn||!list)return;
+  const add=()=>{
+    const name=nameEl.value.trim();if(!name){toast("先输入新分类名称");nameEl.focus();return}
+    const parentId=parentEl.value||null;
+    const checked=$$(".cat-check").filter(x=>x.checked).map(x=>x.value);
+    let cat=data.categories.find(c=>c.name===name&&(c.parentId||null)===parentId);
+    const existed=!!cat;
+    if(!cat){
+      cat={id:"c"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name,parentId};
+      data.categories.push(cat);
+      catAncestors(cat.id).forEach(id=>collapsedCats.delete(id));
+      localStorage.setItem("pichhome_private_collapsed",JSON.stringify([...collapsedCats]));
+      saveData(); /* 立即落盘：即使取消弹窗，新分类也保留 */
+    }
+    if(!checked.includes(cat.id))checked.push(cat.id);
+    list.innerHTML=catChecks(checked);
+    parentEl.innerHTML=parentOptions(null,parentId); /* 刷新上级选项（含新分类），保持当前上级方便连加同级 */
+    nameEl.value="";nameEl.focus();
+    renderSidebar();
+    toast(existed?"分类「"+name+"」已存在，已为你勾选":"已新增分类「"+name+"」并勾选，点保存生效");
+  };
+  btn.onclick=add;
+  nameEl.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();add()}};
 }
 function editMeta(paths,fromViewer){
   const single=paths.length===1;const m0=single?peekMeta(paths[0]):{cats:[],tags:[],fav:false};
   openModal(`<h2>${single?"分类 / 标签":"批量分类 / 标签（"+paths.length+" 个文件）"}</h2>
     ${single?`<div style="font-size:.86rem;color:var(--ink-faint);word-break:break-all">${esc(paths[0])}</div>`:""}
-    <label>自定义分类（不动硬盘文件夹）</label><div class="check-row cat-tree">${catChecks(m0.cats||[])}</div>
+    <label>自定义分类（不动硬盘文件夹）</label>${catPickerHTML(m0.cats||[])}
     <label>标签（逗号或空格分隔${single?"":"，将追加到每个文件"}）</label>
     <input class="field" id="m-tags" value="${esc((m0.tags||[]).join(" "))}" placeholder="例如：收藏 壁纸">
     <label style="display:flex;align-items:center;gap:6px;font-weight:500"><input type="checkbox" id="m-fav" ${m0.fav?"checked":""} style="accent-color:var(--pink-deep)">⭐ 收藏${single?"":"（勾选则全部收藏）"}</label>
     <div class="modal-ops"><button class="btn ghost" id="m-cancel">取消</button><button class="btn" id="m-ok">保存</button></div>`);
+  bindCatPicker();
   $("#m-cancel").onclick=closeModal;
   $("#m-ok").onclick=()=>{
     const cats=$$(".cat-check").filter(x=>x.checked).map(x=>x.value);
@@ -1199,7 +1243,7 @@ function editBookmark(id){
       <button class="btn ghost small" id="bm-cover-btn" style="margin-top:8px">🖼️ 选择封面图</button>
       <div class="cover-hint">也可以直接 Ctrl+V 粘贴图片，或把图片拖到这里</div>
     </div>
-    <label>分类</label><div class="check-row cat-tree">${catChecks(b.cats||[])}</div>
+    <label>分类</label>${catPickerHTML(b.cats||[])}
     <label>标签（逗号或空格分隔）</label><input class="field" id="bm-tags" value="${esc((b.tags||[]).join(" "))}">
     <label style="display:flex;align-items:center;gap:6px;font-weight:500"><input type="checkbox" id="bm-fav" ${b.fav?"checked":""} style="accent-color:var(--pink-deep)">⭐ 收藏</label>
     <div class="err" id="bm-err"></div>
@@ -1233,6 +1277,7 @@ function editBookmark(id){
     const f=[...(e.dataTransfer&&e.dataTransfer.files||[])].find(x=>/^image\//.test(x.type||""));
     if(f)setPendingCover(f);else toast("拖进来的不是图片");
   };
+  bindCatPicker();
   $("#bm-cancel").onclick=closeModal;
   $("#bm-ok").onclick=async()=>{
     let url=$("#bm-url").value.trim();
