@@ -153,7 +153,7 @@ body.drag-selecting .card{cursor:crosshair}
 .viewer-top .vpath{font-size:.8rem;color:#aab;max-width:40vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .viewer-top button{border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:999px;padding:6px 16px;font-weight:700}
 .viewer-top button:hover{background:rgba(255,255,255,.15)}
-.viewer-stage{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;position:relative;padding:0 70px 18px}
+.viewer-stage{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;position:relative;padding:0 70px 18px;overflow:hidden}
 .viewer-stage img,.viewer-stage video{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .vwrap{position:relative;display:flex;max-width:100%;max-height:100%}
 .vwrap video{max-width:calc(100vw - 170px);max-height:calc(100dvh - 150px)}
@@ -162,6 +162,12 @@ body.drag-selecting .card{cursor:crosshair}
 .v-hint.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .v-hint.left{left:18%}.v-hint.right{left:82%}
 @media(max-width:820px){.vwrap video{max-width:calc(100vw - 110px)}}
+.iwrap{position:relative;display:flex;max-width:100%;max-height:100%}
+.iwrap img{max-width:calc(100vw - 170px);max-height:calc(100dvh - 150px);transform-origin:center;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;touch-action:none;cursor:zoom-in}
+.iwrap.zoomed img{cursor:grab}
+.iwrap.dragging img{cursor:grabbing}
+.iwrap.animate img{transition:transform .18s ease}
+@media(max-width:820px){.iwrap img{max-width:calc(100vw - 110px)}}
 .nav-btn{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:1.4rem;z-index:2}
 .nav-btn:hover{background:rgba(255,255,255,.3)}
 #v-prev{left:14px}#v-next{right:14px}
@@ -1025,6 +1031,46 @@ function seekViewer(sec){
   if(v.ended&&sec<0)v.play().catch(()=>{});
   showViewerHint(sec>0?"+15s":"-15s",sec>0?"right":"left");
 }
+/* 方向键：短按 ±15s，长按（>350ms）2 倍速前进/倒退；忽略 keydown 自动重复 */
+let arrowHold=null;const arrowKeysDown=new Set();
+function endArrowHold(restore){
+  const h=arrowHold;if(!h)return;arrowHold=null;
+  clearTimeout(h.timer);if(h.rewindTimer)clearInterval(h.rewindTimer);
+  if(h.active){
+    const v=h.video;
+    if(v&&v.isConnected){
+      v.playbackRate=h.prevRate;
+      if(h.dir<0&&!h.wasPaused&&restore)v.play().catch(()=>{});
+    }
+    const hint=$("#v-hint");clearTimeout(viewerHintTimer);
+    viewerHintTimer=setTimeout(()=>hint&&hint.classList.remove("show"),250);
+  }
+  return h;
+}
+function cancelArrowHold(restore=true){endArrowHold(restore)}
+function startArrowHold(key,dir){
+  const v=viewerVideoEl;if(!v)return;
+  const h={key,dir,video:v,active:false,prevRate:v.playbackRate,wasPaused:v.paused&&!v.ended,timer:null,rewindTimer:null,lastTs:0};
+  arrowHold=h;
+  h.timer=setTimeout(()=>{
+    if(arrowHold!==h||viewerVideoEl!==v||!v.isConnected)return;
+    h.active=true;h.prevRate=v.playbackRate;h.wasPaused=v.paused&&!v.ended;
+    if(dir>0){
+      v.playbackRate=2;
+      if(v.paused||v.ended)v.play().catch(()=>{});
+      showViewerHint("2x ▶▶","right",true);
+    }else{
+      v.pause();
+      h.lastTs=performance.now();
+      h.rewindTimer=setInterval(()=>{
+        if(arrowHold!==h)return;
+        const now=performance.now(),step=(now-h.lastTs)/1000*2;h.lastTs=now;
+        v.currentTime=Math.max(0,v.currentTime-step);
+      },50);
+      showViewerHint("◀◀ 2x","left",true);
+    }
+  },350);
+}
 function bindViewerGestures(wrap,v){
   const g=wrap.querySelector(".v-gesture");
   let downX=0,downY=0,long=false,moved=false,prevRate=1,timer=null;
@@ -1051,7 +1097,76 @@ function bindViewerGestures(wrap,v){
   });
   g.addEventListener("pointercancel",()=>{clearTimeout(timer);endLong()});
 }
+/* 图片查看器：滚轮以鼠标为中心缩放 0.5x–8x，放大后拖拽平移，双击切换/复位，双指捏合缩放；切换图片即新元素，天然复位 */
+function bindImageZoom(wrap,img){
+  let scale=1,tx=0,ty=0;
+  const pointers=new Map();let pinchDist=0,lastTap=0,lastTapX=0,lastTapY=0,manualDblAt=0;
+  function apply(animate){
+    if(scale<=1){tx=0;ty=0}
+    else{const r=img.getBoundingClientRect(),bw=r.width/scale,bh=r.height/scale;
+      tx=Math.max(-bw*scale/2,Math.min(bw*scale/2,tx));
+      ty=Math.max(-bh*scale/2,Math.min(bh*scale/2,ty))}
+    wrap.classList.toggle("animate",!!animate);
+    img.style.transform=`translate(${tx}px,${ty}px) scale(${scale})`;
+    wrap.classList.toggle("zoomed",scale>1);
+    if(animate)setTimeout(()=>wrap.classList.remove("animate"),200);
+  }
+  function zoomAt(cx,cy,next,animate){
+    next=Math.max(.5,Math.min(8,next));
+    const r=img.getBoundingClientRect();
+    const ccx=r.left+r.width/2-tx,ccy=r.top+r.height/2-ty; /* 未平移时的中心 */
+    const mx=cx-ccx,my=cy-ccy,k=next/scale;
+    tx=mx-(mx-tx)*k;ty=my-(my-ty)*k;scale=next;
+    apply(animate);
+    showViewerHint(Math.round(scale*100)+"%",null,false);
+  }
+  function reset(animate){scale=1;tx=0;ty=0;apply(animate);showViewerHint("100%",null,false)}
+  wrap.addEventListener("wheel",e=>{
+    e.preventDefault();
+    const dy=e.deltaMode===1?e.deltaY*33:e.deltaMode===2?e.deltaY*innerHeight:e.deltaY;
+    zoomAt(e.clientX,e.clientY,scale*Math.exp(-dy*.0015));
+  },{passive:false});
+  img.addEventListener("dragstart",e=>e.preventDefault());
+  wrap.addEventListener("pointerdown",e=>{
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    try{wrap.setPointerCapture(e.pointerId)}catch(err){}
+    if(pointers.size===2){const p=[...pointers.values()];pinchDist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)}
+    if(scale>1)wrap.classList.add("dragging");
+  });
+  wrap.addEventListener("pointermove",e=>{
+    const prev=pointers.get(e.pointerId);if(!prev)return;
+    const dx=e.clientX-prev.x,dy=e.clientY-prev.y;
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pointers.size===2){
+      const p=[...pointers.values()],d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+      if(pinchDist>0&&d>0)zoomAt((p[0].x+p[1].x)/2,(p[0].y+p[1].y)/2,scale*d/pinchDist);
+      pinchDist=d;
+    }else if(pointers.size===1&&scale>1){tx+=dx;ty+=dy;apply(false)}
+  });
+  const endPointer=e=>{
+    const wasPinch=pointers.size>=2;
+    pointers.delete(e.pointerId);
+    if(pointers.size<2)pinchDist=0;
+    if(!pointers.size)wrap.classList.remove("dragging");
+    if(e.type==="pointerup"&&e.pointerType==="touch"&&!wasPinch){
+      const now=Date.now();
+      if(now-lastTap<320&&Math.hypot(e.clientX-lastTapX,e.clientY-lastTapY)<40){
+        manualDblAt=now;lastTap=0;
+        scale>1.01?reset(true):zoomAt(e.clientX,e.clientY,2.5,true);
+      }else{lastTap=now;lastTapX=e.clientX;lastTapY=e.clientY}
+    }
+  };
+  wrap.addEventListener("pointerup",endPointer);
+  wrap.addEventListener("pointercancel",endPointer);
+  wrap.addEventListener("dblclick",e=>{
+    if(Date.now()-manualDblAt<600)return;
+    e.preventDefault();
+    scale>1.01?reset(true):zoomAt(e.clientX,e.clientY,2.5,true);
+  });
+}
 async function openViewer(idx){
+  cancelArrowHold(false);
   stopPreview();
   viewerIdx=idx;const f=filtered[idx];if(!f)return;
   const gen=++viewerGen;
@@ -1066,7 +1181,10 @@ async function openViewer(idx){
     const file=await (await resolveFileHandle(f)).getFile();const url=URL.createObjectURL(file);
     if(gen!==viewerGen){URL.revokeObjectURL(url);return}
     viewerUrl=url;
-    if(f.type==="image")box.innerHTML=`<img src="${url}" alt="${esc(f.name)}">`;
+    if(f.type==="image"){
+      box.innerHTML=`<div class="iwrap" title="滚轮缩放，放大后拖拽平移，双击复位"><img src="${url}" alt="${esc(f.name)}"><div class="v-hint" id="v-hint"></div></div>`;
+      bindImageZoom(box.querySelector(".iwrap"),box.querySelector("img"));
+    }
     else if(PLAYABLE.includes(f.ext)){
       box.innerHTML=`<div class="vwrap"><video src="${url}" controls autoplay playsinline></video><div class="v-gesture" title="点左/右快退/快进15秒，长按2倍速"></div><div class="v-hint" id="v-hint"></div></div>`;
       viewerVideoEl=box.querySelector("video");
@@ -1076,6 +1194,7 @@ async function openViewer(idx){
   }catch(e){if(gen===viewerGen)box.innerHTML='<div class="noplay">读取文件失败：'+esc(e.message)+"</div>"}
 }
 function closeViewer(){
+  cancelArrowHold(false);
   viewerGen++;
   $("#viewer").classList.add("hidden");$("#v-content").innerHTML="";viewerIdx=-1;
   viewerVideoEl=null;
@@ -1090,18 +1209,37 @@ $("#v-del").onclick=async()=>{const f=filtered[viewerIdx];if(await deleteFiles([
 document.addEventListener("keydown",e=>{
   if($("#viewer").classList.contains("hidden"))return;
   if($("#modal-root").innerHTML.trim())return;
-  if(e.target.matches&&e.target.matches("input,textarea,select"))return;
+  if(e.target.matches&&e.target.matches("input,textarea,select,[contenteditable]"))return;
   const f=filtered[viewerIdx];
   const isVideo=!!(f&&f.type==="video"&&PLAYABLE.includes(f.ext)&&viewerVideoEl);
   if(e.key==="Escape")closeViewer();
-  else if(e.key==="ArrowLeft"){e.preventDefault();isVideo?seekViewer(-15):$("#v-prev").click()}
-  else if(e.key==="ArrowRight"){e.preventDefault();isVideo?seekViewer(15):$("#v-next").click()}
-  else if((e.key===" "||e.key==="Spacebar")&&isVideo){e.preventDefault();
+  else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+    e.preventDefault();
+    if(!isVideo){if(!e.repeat)(e.key==="ArrowLeft"?$("#v-prev"):$("#v-next")).click();return}
+    if(e.repeat)return; /* 长按自动重复不触发跳转 */
+    arrowKeysDown.add(e.key);
+    if(arrowKeysDown.size>1){cancelArrowHold();return} /* 两键同按：取消，松开后需重新按 */
+    if(arrowHold)return;
+    startArrowHold(e.key,e.key==="ArrowLeft"?-1:1);
+  }
+  else if((e.key===" "||e.key==="Spacebar")&&isVideo){e.preventDefault();if(e.repeat)return;
     viewerVideoEl.paused?viewerVideoEl.play().catch(()=>{}):viewerVideoEl.pause()}
 });
 document.addEventListener("keyup",e=>{
+  if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+    const wasDown=arrowKeysDown.delete(e.key);
+    if(arrowHold&&arrowHold.key===e.key){
+      e.preventDefault();
+      const h=endArrowHold(true);
+      /* 短按（未进入长按）才 ±15s；查看器已关/已切换则 endArrowHold 已清理且此处不再跳转 */
+      if(h&&!h.active&&wasDown&&viewerVideoEl===h.video&&!$("#viewer").classList.contains("hidden")&&!$("#modal-root").innerHTML.trim())
+        seekViewer(h.dir*15);
+    }
+    return;
+  }
   if((e.key===" "||e.key==="Spacebar")&&viewerVideoEl&&!$("#viewer").classList.contains("hidden"))e.preventDefault();
 });
+addEventListener("blur",()=>{arrowKeysDown.clear();cancelArrowHold()});
 function refreshCard(path){
   const card=$(`#grid .card[data-path="${CSS.escape(path)}"]`);if(!card)return;
   const f=files.get(path);if(!f)return;
