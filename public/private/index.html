@@ -69,6 +69,9 @@ h1,h2,h3{font-family:"ZCOOL KuaiLe",sans-serif;font-weight:400;margin:0}
 .side-item:hover .ops{display:flex}
 .side-item .ops span{font-size:.8rem;padding:0 3px}
 .cat-toggle{flex:none;width:18px;text-align:center;color:var(--ink-faint);font-size:.75rem;cursor:pointer;user-select:none}
+.side-title .sec-toggle{cursor:pointer;user-select:none;color:var(--ink-faint);font-size:.8rem}
+.folder-import{font-size:.72rem!important;font-weight:700;color:var(--pink-deep);background:var(--pink-soft);border:1px solid var(--pink);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.folder-import:hover{background:var(--pink);color:#fff}
 .check-row.cat-tree{flex-direction:column;align-items:flex-start;gap:6px}
 .tag-cloud{display:flex;flex-wrap:wrap;gap:6px;padding:2px 6px}
 .tag-chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 11px;font-size:.82rem;color:var(--ink-soft)}
@@ -466,6 +469,16 @@ async function scan(opts={}){
 /* ---------- 筛选 ---------- */
 function catName(id){const c=data.categories.find(c=>c.id===id);return c?c.name:""}
 const collapsedCats=new Set(JSON.parse(localStorage.getItem("pichhome_private_collapsed")||"[]"));
+const folderState=(()=>{try{return JSON.parse(localStorage.getItem("pichhome_private_folders")||"{}")}catch(e){return{}}})();
+const collapsedFolders=new Set(folderState.collapsed||[]),expandedFolders=new Set(folderState.expanded||[]);
+let foldersSectionOpen=folderState.sectionOpen!==false;
+function saveFolderState(){localStorage.setItem("pichhome_private_folders",JSON.stringify({collapsed:[...collapsedFolders],expanded:[...expandedFolders],sectionOpen:foldersSectionOpen}))}
+function folderDepth(d){return d?d.split("/").length:0}
+function isFolderCollapsed(d){
+  if(expandedFolders.has(d))return false;
+  if(collapsedFolders.has(d))return true;
+  return folderDepth(d)>=1; // 默认只展开第一级：根目录的直接子文件夹可见，更深层折叠
+}
 function catChildren(pid){return data.categories.filter(c=>(c.parentId||null)===(pid||null))}
 function catDescendants(id){const out=new Set([id]);const stack=[id];while(stack.length){for(const c of catChildren(stack.pop()))if(!out.has(c.id)){out.add(c.id);stack.push(c.id)}}return out}
 function catAncestors(id){const out=[];let cur=data.categories.find(c=>c.id===id);const seen=new Set();while(cur&&!seen.has(cur.id)){seen.add(cur.id);out.push(cur.id);cur=data.categories.find(c=>c.id===cur.parentId)}return out}
@@ -548,12 +561,19 @@ function renderSidebar(){
     h+=`<div class="side-title">媒体 <span class="script">media</span></div>`;
     h+=sideItem("all","🗂️ 全部",c.all)+sideItem("image","🖼️ 图片",c.image)+sideItem("video","🎬 视频",c.video)
       +sideItem("fav","⭐ 我的收藏",c.fav)+sideItem("uncat","📭 未分类",c.uncat);
-    h+=`<div class="side-title">文件夹 <span class="script">folders</span></div>`;
-    const dirSet=new Set(dirHandles.keys());for(const f of files.values()){let d=f.dir;while(true){dirSet.add(d);if(!d)break;d=d.includes("/")?d.slice(0,d.lastIndexOf("/")):""}}
-    const dirs=[...dirSet].filter(d=>c.folder[d]).sort((a,b)=>a.localeCompare(b,"zh"));
-    for(const d of dirs){
-      const depth=d?d.split("/").length:0;
-      h+=sideItem("folder","&nbsp;".repeat(depth*2)+"📁 "+esc(d?d.split("/").pop():"根目录"),c.folder[d],d);
+    h+=`<div class="side-title"><span class="sec-toggle" id="folders-sec-toggle" title="${foldersSectionOpen?"折叠文件夹":"展开文件夹"}">${foldersSectionOpen?"▾":"▸"}</span>文件夹 <span class="script">folders</span></div>`;
+    if(foldersSectionOpen){
+      const dirSet=new Set(dirHandles.keys());for(const f of files.values()){let d=f.dir;while(true){dirSet.add(d);if(!d)break;d=d.includes("/")?d.slice(0,d.lastIndexOf("/")):""}}
+      const dirs=[...dirSet].filter(d=>c.folder[d]).sort((a,b)=>a.localeCompare(b,"zh"));
+      const dirChildren={};dirs.forEach(d=>{const par=d.includes("/")?d.slice(0,d.lastIndexOf("/")):(d?"":null);if(par!==null)(dirChildren[par]??=[]).push(d)});
+      const renderFolderTree=d=>{
+        const kids=dirChildren[d]||[];const collapsed=isFolderCollapsed(d);const depth=folderDepth(d);
+        const on=view.kind==="folder"&&view.folder===d;
+        h+=`<div class="side-item ${on?"on":""}" data-kind="folder" data-extra="${esc(d)}" role="button" style="cursor:pointer;padding-left:${10+depth*16}px"><span class="cat-toggle" data-folder-toggle="${esc(d)}" title="${kids.length?(collapsed?"展开":"折叠"):""}">${kids.length?(collapsed?"▸":"▾"):"·"}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(d||"根目录")}">📁 ${esc(d?d.split("/").pop():"根目录")}</span><span class="ops"><span class="folder-import" data-folder-import="${esc(d)}" title="把这个文件夹导入我的分类（可改名，只在分类里生效）">导入分类</span></span><span class="cnt">${c.folder[d]}</span></div>`;
+        if(!collapsed)kids.forEach(renderFolderTree);
+      };
+      if(dirs.includes(""))renderFolderTree("");
+      else dirs.filter(d=>!d.includes("/")).forEach(renderFolderTree);
     }
   }else{
     h+=`<div class="side-title">网址 <span class="script">links</span></div>`;
@@ -578,11 +598,19 @@ function renderSidebar(){
   if(stale&&view.tab==="media")h+=`<div style="margin-top:22px;padding:0 6px"><button class="btn ghost small" id="btn-clean-stale">清理 ${stale} 条失效记录</button></div>`;
   $("#sidebar").innerHTML=h;
   $$("#sidebar .side-item").forEach(el=>el.onclick=e=>{
-    if(e.target.dataset.catRename||e.target.dataset.catDel||e.target.dataset.catAdd||e.target.dataset.catToggle)return;
+    if(e.target.dataset.catRename||e.target.dataset.catDel||e.target.dataset.catAdd||e.target.dataset.catToggle||e.target.dataset.folderToggle!==undefined||e.target.dataset.folderImport!==undefined)return;
     view.kind=el.dataset.kind;view.folder=el.dataset.extra;view.cat=el.dataset.extra;view.tag=null;
     $("#sidebar").classList.remove("open");renderSidebar();applyFilter();
   });
   $$("#sidebar [data-tag]").forEach(el=>el.onclick=()=>{view.kind="tag";view.tag=el.dataset.tag;$("#sidebar").classList.remove("open");renderSidebar();applyFilter()});
+  const fst=$("#folders-sec-toggle");if(fst)fst.onclick=()=>{foldersSectionOpen=!foldersSectionOpen;saveFolderState();renderSidebar()};
+  $$("#sidebar [data-folder-toggle]").forEach(el=>el.onclick=()=>{
+    const d=el.dataset.folderToggle;
+    if(isFolderCollapsed(d)){collapsedFolders.delete(d);expandedFolders.add(d)}
+    else{expandedFolders.delete(d);collapsedFolders.add(d)}
+    saveFolderState();renderSidebar();
+  });
+  $$("#sidebar [data-folder-import]").forEach(el=>el.onclick=()=>importFolderToCategory(el.dataset.folderImport));
   const nc=$("#btn-new-cat");if(nc)nc.onclick=()=>editCategory(null,null);
   $$("#sidebar [data-cat-add]").forEach(el=>el.onclick=()=>editCategory(null,el.dataset.catAdd));
   $$("#sidebar [data-cat-toggle]").forEach(el=>el.onclick=()=>{
@@ -933,6 +961,69 @@ function editCategory(id,presetParent){
     saveData();closeModal();renderSidebar();applyFilter();toast(cat?"分类已保存":"分类已创建");
   };
   setTimeout(()=>$("#cat-name").focus(),50);
+}
+
+/* ---------- 文件夹导入自定义分级 ---------- */
+function importFolderToCategory(folder){
+  const inFolder=f=>!folder||f.dir===folder||f.dir.startsWith(folder+"/");
+  const all=[...files.values()].filter(inFolder);
+  const direct=all.filter(f=>f.dir===folder);
+  const subDirs=[...new Set(all.map(f=>f.dir).filter(d=>d!==folder))].sort((a,b)=>a.localeCompare(b,"zh"));
+  const defaultName=folder?folder.split("/").pop():(rootHandle?rootHandle.name:"根目录");
+  openModal(`<h2>导入文件夹到我的分类</h2>
+    <div style="font-size:.86rem;color:var(--ink-faint);word-break:break-all">📁 ${esc(folder||"根目录")}（含子文件夹共 ${all.length} 个媒体文件，其中本层 ${direct.length} 个）</div>
+    <label>分类名称（可改，只在我的分类里生效，不改硬盘文件夹名）</label>
+    <input class="field" id="imp-name" value="${esc(defaultName)}">
+    <label>放入哪个分类层级</label>
+    <select class="field" id="imp-parent">${parentOptions(null,null)}</select>
+    <label style="display:flex;align-items:flex-start;gap:6px;font-weight:500"><input type="checkbox" id="imp-sub" checked style="accent-color:var(--pink-deep);margin-top:3px"><span>包含子文件夹，并按子目录结构建子分类${subDirs.length?"（"+subDirs.length+" 个子文件夹）":""}<br><span style="font-size:.82rem;color:var(--ink-faint)">不勾选则只导入本层 ${direct.length} 个文件</span></span></label>
+    <div style="font-size:.84rem;color:var(--ink-faint)">只写分类记录，不动硬盘文件；文件已有的分类归属会保留。已存在同名分类时合并复用，不重复建。</div>
+    <div class="modal-ops"><button class="btn ghost" id="imp-cancel">取消</button><button class="btn" id="imp-ok">导入</button></div>`);
+  $("#imp-cancel").onclick=closeModal;
+  $("#imp-ok").onclick=()=>{
+    const name=$("#imp-name").value.trim();if(!name){toast("分类名称不能为空");return}
+    const parentId=$("#imp-parent").value||null;
+    const includeSub=$("#imp-sub").checked;
+    let created=0;
+    const ensureCat=(catName,pid)=>{
+      const exist=data.categories.find(c=>c.name===catName&&(c.parentId||null)===(pid||null));
+      if(exist)return exist.id;
+      const id="c"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+      data.categories.push({id,name:catName,parentId:pid||null});created++;
+      return id;
+    };
+    const rootCatId=ensureCat(name,parentId);
+    // 相对目录 -> 分类 id
+    const dirCat=new Map([["",rootCatId]]);
+    const catForDir=dir=>{
+      if(dirCat.has(dir))return dirCat.get(dir);
+      const rel=folder?dir.slice(folder.length+1):dir;
+      let pid=rootCatId,cur="";
+      for(const seg of rel.split("/")){
+        cur=cur?cur+"/"+seg:seg;
+        if(!dirCat.has(cur))dirCat.set(cur,ensureCat(seg,pid));
+        pid=dirCat.get(cur);
+      }
+      return pid;
+    };
+    const targets=includeSub?all:direct;
+    for(const f of targets){
+      const rel=f.dir===folder?"":(folder?f.dir.slice(folder.length+1):f.dir);
+      const catId=includeSub?catForDir(f.dir):rootCatId;
+      const m=meta(f.path);m.name=f.name;m.size=f.size;
+      m.cats=[...new Set([...(m.cats||[]),catId])];
+    }
+    // 展开到该分类，方便直接看
+    catAncestors(rootCatId).forEach(id=>collapsedCats.delete(id));
+    localStorage.setItem("pichhome_private_collapsed",JSON.stringify([...collapsedCats]));
+    saveData();closeModal();
+    view.tab="media";view.kind="cat";view.cat=rootCatId;view.tag=null;
+    $("#tab-media").classList.add("on");$("#tab-bookmarks").classList.remove("on");
+    $("#sidebar").classList.remove("open");
+    renderSidebar();applyFilter();
+    toast("已导入 "+targets.length+" 个文件到分类「"+name+"」"+(created?"，新建 "+created+" 个分类":"（复用已有分类）"),5000);
+  };
+  setTimeout(()=>{const el=$("#imp-name");el.focus();el.select()},50);
 }
 function catChecks(selectedIds){
   if(!data.categories.length)return '<span style="font-size:.86rem;color:var(--ink-faint)">还没有分类，先在左侧栏点 ＋ 新建</span>';
