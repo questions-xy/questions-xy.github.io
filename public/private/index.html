@@ -71,16 +71,33 @@ h1,h2,h3{font-family:"ZCOOL KuaiLe",sans-serif;font-weight:400;margin:0}
 .toolbar .crumb{font-family:"ZCOOL KuaiLe",sans-serif;font-size:1.25rem}
 .toolbar .total{color:var(--ink-faint);font-size:.88rem}
 .toolbar select{border:1px solid var(--line);border-radius:999px;padding:7px 12px;background:#fff}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
-.card{background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:var(--shadow-card);position:relative;transition:.15s}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--shadow-card);position:relative;transition:.15s}
 .card:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
-.card.sel{outline:3px solid var(--pink)}
+.card.sel{outline:3px solid var(--pink);outline-offset:-3px}
+/* 纯净画廊：默认只看图，信息悬停浮现 */
+.card .card-body{display:none}
+body.show-info .card.media .card-body{display:block}
+.card.bookmark .card-body{display:block}
+.overlay{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:26px 10px 8px;background:linear-gradient(transparent,rgba(28,32,46,.72));color:#fff;opacity:0;transition:opacity .18s;pointer-events:none}
+.card:hover .overlay{opacity:1}
+.overlay .ov-name{font-size:.85rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 4px rgba(0,0,0,.5)}
+.overlay .ov-ops{display:flex;gap:6px;margin-top:6px}
+.overlay .ov-ops button{pointer-events:auto;border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.16);color:#fff;border-radius:999px;padding:3px 12px;font-size:.78rem;font-weight:700;backdrop-filter:blur(4px)}
+.overlay .ov-ops button:hover{background:var(--pink);border-color:var(--pink)}
+.play-hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1;width:52px;height:52px;border-radius:50%;background:rgba(28,32,46,.45);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.25rem;opacity:0;transition:opacity .18s;pointer-events:none}
+.card:hover .play-hint{opacity:1}
+body.show-info .overlay{display:none}
+.toggle-on{background:var(--pink)!important;color:#fff!important;border-color:var(--pink)!important}
 .thumb{aspect-ratio:4/3;background:linear-gradient(135deg,var(--blue-soft),var(--pink-soft));display:flex;align-items:center;justify-content:center;font-size:2.4rem;position:relative;overflow:hidden;cursor:pointer}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.dur{position:absolute;right:8px;bottom:8px;background:rgba(30,35,50,.75);color:#fff;font-size:.75rem;border-radius:8px;padding:1px 7px}
+.dur{position:absolute;right:6px;bottom:6px;background:rgba(30,35,50,.55);color:#fff;font-size:.68rem;border-radius:6px;padding:0 6px;z-index:1}
 .kind{position:absolute;left:8px;top:8px;background:rgba(255,255,255,.9);border-radius:999px;font-size:.72rem;padding:1px 9px;font-weight:700;color:var(--blue-deep)}
-.fav-star{position:absolute;right:8px;top:8px;border:0;background:rgba(255,255,255,.9);border-radius:50%;width:30px;height:30px;font-size:.95rem;line-height:1;z-index:2}
-.sel-box{position:absolute;left:8px;bottom:8px;width:22px;height:22px;accent-color:var(--pink-deep);z-index:2;cursor:pointer}
+.fav-star{position:absolute;right:8px;top:8px;border:0;background:rgba(255,255,255,.9);border-radius:50%;width:30px;height:30px;font-size:.95rem;line-height:1;z-index:3;opacity:0;transition:opacity .18s}
+.card:hover .fav-star{opacity:1}
+.sel-box{position:absolute;left:8px;top:8px;width:24px;height:24px;accent-color:var(--pink-deep);z-index:3;cursor:pointer;display:none}
+body.multi .sel-box{display:block}
+body.multi .card{cursor:pointer}
 .card-body{padding:10px 12px 12px}
 .card-name{font-weight:700;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card-meta{font-size:.78rem;color:var(--ink-faint);display:flex;gap:8px;flex-wrap:wrap}
@@ -88,6 +105,8 @@ h1,h2,h3{font-family:"ZCOOL KuaiLe",sans-serif;font-weight:400;margin:0}
 .mini-tag{font-size:.72rem;background:var(--blue-soft);color:var(--blue-deep);border-radius:999px;padding:0 8px}
 .mini-cat{font-size:.72rem;background:var(--pink-soft);color:var(--pink-deep);border-radius:999px;padding:0 8px}
 .card-ops{display:flex;gap:6px;margin-top:9px}
+.card.bookmark .card-ops{opacity:0;transition:opacity .18s}
+.card.bookmark:hover .card-ops{opacity:1}
 .card-ops button{flex:1;border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:5px 0;font-size:.8rem;font-weight:700;color:var(--ink-soft)}
 .card-ops button:hover{border-color:var(--pink);color:var(--pink-deep)}
 .bm-note{font-size:.85rem;color:var(--ink-soft);line-height:1.6;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px}
@@ -96,6 +115,15 @@ h1,h2,h3{font-family:"ZCOOL KuaiLe",sans-serif;font-weight:400;margin:0}
 .empty .big{font-size:3rem}
 .batchbar{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;z-index:60;background:#fff;border:1px solid var(--line);border-radius:999px;box-shadow:var(--shadow);padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:calc(100vw - 24px);justify-content:center}
 .scanbar{position:fixed;left:50%;transform:translateX(-50%);top:76px;z-index:60;background:#fff;border:1px solid var(--line);border-radius:999px;box-shadow:var(--shadow);padding:8px 20px;font-size:.9rem;font-weight:700;color:var(--blue-deep)}
+/* ---------- 显示信息 / 多选开关 ---------- */
+(function(){
+  const infoBtn=$("#btn-info"),multiBtn=$("#btn-multi");
+  if(localStorage.getItem("pichhome_private_show_info")==="1"){document.body.classList.add("show-info");infoBtn.classList.add("toggle-on")}
+  infoBtn.onclick=()=>{const on=document.body.classList.toggle("show-info");infoBtn.classList.toggle("toggle-on",on);localStorage.setItem("pichhome_private_show_info",on?"1":"0")};
+  multiBtn.onclick=()=>{const on=document.body.classList.toggle("multi");multiBtn.classList.toggle("toggle-on",on);
+    if(!on){selected.clear();$$("#grid .sel-box").forEach(b=>b.checked=false);$$("#grid .card.sel").forEach(c=>c.classList.remove("sel"));updateBatchBar()}};
+})();
+
 /* ---------- 查看器 ---------- */
 .viewer{position:fixed;inset:0;z-index:100;background:rgba(28,32,46,.94);display:flex;flex-direction:column}
 .viewer-top{display:flex;align-items:center;gap:10px;padding:12px 18px;color:#fff;flex-wrap:wrap}
@@ -169,6 +197,8 @@ h1,h2,h3{font-family:"ZCOOL KuaiLe",sans-serif;font-weight:400;margin:0}
     <input class="search" id="search" placeholder="搜索文件名 / 标签 / 说明…">
     <div class="top-actions">
       <span class="save-state" id="save-state"></span>
+      <button class="btn ghost small" id="btn-info" title="显示文件名等信息">ℹ️ 显示信息</button>
+      <button class="btn ghost small" id="btn-multi" title="多选模式">☑️ 多选</button>
       <button class="btn ghost small" id="btn-rescan">↻ 重新扫描</button>
       <button class="btn ghost small" id="btn-import">＋ 导入文件</button>
       <button class="btn ghost small" id="btn-changepass">改密码</button>
@@ -486,11 +516,13 @@ function renderMore(){
 new IntersectionObserver(es=>{if(es[0].isIntersecting&&rendered<filtered.length)renderMore()},{rootMargin:"600px"}).observe($("#sentinel"));
 function mediaCard(f,idx){
   const m=peekMeta(f.path);
-  return `<div class="card ${selected.has(f.path)?"sel":""}" data-path="${esc(f.path)}">
+  return `<div class="card media ${selected.has(f.path)?"sel":""}" data-path="${esc(f.path)}">
     <div class="thumb" data-path="${esc(f.path)}" data-idx="${idx}">${f.type==="video"?"🎬":"🖼️"}
-      <span class="kind">${f.type==="video"?"视频":"图片"}</span>
+      ${f.type==="video"?'<span class="play-hint">▶</span>':""}
       <button class="fav-star" data-fav="${esc(f.path)}" title="收藏">${m.fav?"⭐":"☆"}</button>
       <input type="checkbox" class="sel-box" data-sel="${esc(f.path)}" ${selected.has(f.path)?"checked":""} title="多选">
+      <div class="overlay"><div class="ov-name" title="${esc(f.path)}">${esc(f.name)}</div>
+        <div class="ov-ops"><button data-edit="${esc(f.path)}">分类/标签</button><button data-del="${esc(f.path)}">删除</button></div></div>
     </div>
     <div class="card-body">
       <div class="card-name" title="${esc(f.path)}">${esc(f.name)}</div>
@@ -500,7 +532,7 @@ function mediaCard(f,idx){
     </div></div>`;
 }
 function bookmarkCard(b){
-  return `<div class="card" data-bm="${b.id}">
+  return `<div class="card bookmark" data-bm="${b.id}">
     <div class="thumb" data-cover="${esc(b.cover||"")}" data-open="${esc(b.url)}">🔖
       <button class="fav-star" data-bmfav="${b.id}" title="收藏">${b.fav?"⭐":"☆"}</button>
     </div>
@@ -513,7 +545,9 @@ function bookmarkCard(b){
     </div></div>`;
 }
 function bindCards(){
-  $$("#grid .thumb[data-path]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=e=>{if(e.target.closest("button,input"))return;openViewer(+el.dataset.idx)}}});
+  $$("#grid .thumb[data-path]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=e=>{if(e.target.closest("button,input"))return;
+      if(document.body.classList.contains("multi")){const box=el.querySelector(".sel-box");box.checked=!box.checked;box.dispatchEvent(new Event("change"));return}
+      openViewer(+el.dataset.idx)}}});
   $$("#grid [data-fav]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>{const m=meta(el.dataset.fav);m.fav=!m.fav;saveData();el.textContent=m.fav?"⭐":"☆";renderSidebar()}}});
   $$("#grid [data-sel]").forEach(el=>{if(!el._bound){el._bound=1;el.onchange=()=>{el.checked?selected.add(el.dataset.sel):selected.delete(el.dataset.sel);el.closest(".card").classList.toggle("sel",el.checked);updateBatchBar()}}});
   $$("#grid [data-edit]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>editMeta([el.dataset.edit])}});
