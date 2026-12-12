@@ -49,17 +49,12 @@ button.small{padding:6px 14px;font-size:.88rem}button:disabled{opacity:.5;cursor
 <body>
 <div class="wrap">
 <h1>🔒 隐私收藏 <span class="script">private</span></h1>
-<div class="sub">这里收藏的网站、图片和备注都用你的密码加密后才存到仓库里。</div>
+<div class="sub">这里收藏的网站、图片和备注都用你的密码加密后，只存在当前浏览器里。</div>
 <div id="msg" class="msg"></div>
-
-<div id="no-token" class="card hidden">
-  <p><b>这台浏览器还没有登录密钥。</b></p>
-  <p class="hint">隐私收藏的密文存在你的 GitHub 仓库里，读取和保存都需要密钥。先去 <a href="/admin/">/admin/ 编辑模式</a> 登录一次（粘贴密钥），再回到这个页面即可。密钥和隐私密码是两回事：密钥管「能不能读写仓库」，隐私密码管「能不能解开内容」。</p>
-</div>
 
 <div id="lock-screen" class="card hidden">
   <div class="warn">
-    🔐 <b>这里的内容是真加密的。</b>别人打开这个页面只能看到密码框，仓库里存的也只是一堆密文，没有你的隐私密码谁都解不开——包括我。<br>
+    🔐 <b>这里的内容是真加密的。</b>别人打开这个页面只能看到密码框，浏览器里存的也只是一堆密文，没有你的隐私密码谁都解不开——包括我。<br>📦 <b>数据只存在当前浏览器</b>，不上传任何服务器；换浏览器、换设备或清缓存都会没，重要内容请定期用下面的「导出密文备份」存一份。<br>
     ⚠️ <b>密码忘了，内容就永远找不回了</b>，没有任何找回方式。请用一个够长、只有你知道的强密码，并自己记好。不要把密码发到任何聊天里。
   </div>
   <div id="setup-box" class="hidden">
@@ -125,29 +120,21 @@ button.small{padding:6px 14px;font-size:.88rem}button:disabled{opacity:.5;cursor
       <input type="password" id="chg-pass2" autocomplete="new-password">
       <p style="margin-top:14px"><button id="chg-confirm-btn">确认修改并重新加密</button></p>
     </div>
-    <p class="hint">导出的是加密后的备份文件，没有密码同样解不开，可以放心存到网盘。导入会覆盖当前收藏库（导入后用备份对应的密码解锁）。</p>
+    <p class="hint">导出的是加密后的备份文件，没有密码同样解不开，可以放心存到网盘，换浏览器时导入即可。导入会覆盖当前收藏库（导入后用备份对应的密码解锁）。</p>
   </div>
 </div>
 </div>
 
 <script>
-const API='https://api.github.com/repos/questions-xy/questions-xy.github.io';
-const DATA_PATH='public/private-data.json';
+const STORE_KEY='pichhome_private_v1';
 const ITER=310000;
 const $=id=>document.getElementById(id);
-let token=localStorage.getItem('pichhome_token')||'';
 let cipher=null;      // {v,salt,iv,iter,data} base64 fields
-let cipherSha=null;   // repo file sha
 let items=null;       // decrypted array
 let password=null;    // memory only
 let editingId=null, pendingImage='';
 
 function msg(text,ok){const m=$('msg');m.textContent=text;m.className='msg '+(ok?'ok':'err');if(ok)setTimeout(()=>{m.className='msg'},5000);}
-async function gh(path,opts={}){
-  const r=await fetch(API+path,{...opts,headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','Content-Type':'application/json'}});
-  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error('GitHub '+r.status+' '+(j.message||''));}
-  return r.status===204?null:r.json();
-}
 const b64e=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s);};
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const utf8e=s=>new TextEncoder().encode(s);
@@ -169,23 +156,15 @@ async function decryptItems(pass,c){
   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(c.iv)},key,b64d(c.data));
   return JSON.parse(utf8d(plain));
 }
-async function loadCipher(){
-  try{
-    const f=await gh('/contents/'+DATA_PATH+'?ref=main');
-    cipherSha=f.sha;
-    cipher=JSON.parse(utf8d(b64d(f.content.replace(/\n/g,''))));
-    return true;
-  }catch(e){
-    if(String(e.message).includes('404')){cipher=null;cipherSha=null;return false;}
-    throw e;
-  }
+function loadCipher(){
+  try{const raw=localStorage.getItem(STORE_KEY);cipher=raw?JSON.parse(raw):null;}
+  catch(e){cipher=null;}
+  return !!cipher;
 }
 async function saveCipher(){
   cipher=await encryptItems(password,items);
-  const body={message:'update private collection (encrypted)',content:btoa(unescape(encodeURIComponent(JSON.stringify(cipher,null,2)+'\n'))),branch:'main'};
-  if(cipherSha)body.sha=cipherSha;
-  const r=await gh('/contents/'+DATA_PATH,{method:'PUT',body:JSON.stringify(body)});
-  cipherSha=r.content.sha;
+  try{localStorage.setItem(STORE_KEY,JSON.stringify(cipher));}
+  catch(e){throw new Error('浏览器本地存储空间不足（图片可能太多），请删一些图片或导出备份后清理');}
 }
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function render(){
@@ -283,10 +262,7 @@ $('import-file').onchange=async()=>{
     if(!c.salt||!c.iv||!c.data)throw new Error('不是有效的密文备份');
     if(!confirm('导入会覆盖当前收藏库，确定吗？导入后需要用备份对应的密码重新解锁。'))return;
     cipher=c;
-    const body={message:'import private collection backup (encrypted)',content:btoa(unescape(encodeURIComponent(JSON.stringify(cipher,null,2)+'\n'))),branch:'main'};
-    if(cipherSha)body.sha=cipherSha;
-    const r=await gh('/contents/'+DATA_PATH,{method:'PUT',body:JSON.stringify(body)});
-    cipherSha=r.content.sha;
+    localStorage.setItem(STORE_KEY,JSON.stringify(cipher));
     msg('备份已导入，请锁定后用备份的密码解锁。',true);
     $('lock-btn').click();
   }catch(e){msg('导入失败：'+e.message);}
@@ -328,14 +304,11 @@ $('unlock-btn').onclick=unlock;
 $('pass').addEventListener('keydown',e=>{if(e.key==='Enter')unlock();});
 
 (async()=>{
-  if(!token){$('no-token').classList.remove('hidden');return;}
   if(!crypto.subtle){msg('这个浏览器不支持 WebCrypto 加密，请用较新的浏览器并通过 https 打开。');return;}
-  try{
-    const exists=await loadCipher();
-    $('lock-screen').classList.remove('hidden');
-    if(exists){$('unlock-box').classList.remove('hidden');$('pass').focus();}
-    else{$('setup-box').classList.remove('hidden');$('new-pass').focus();}
-  }catch(e){msg('读取收藏库失败：'+e.message+'（密钥可能已过期，去 /admin/ 重新登录一次）');}
+  const exists=loadCipher();
+  $('lock-screen').classList.remove('hidden');
+  if(exists){$('unlock-box').classList.remove('hidden');$('pass').focus();}
+  else{$('setup-box').classList.remove('hidden');$('new-pass').focus();}
 })();
 </script>
 </body>
