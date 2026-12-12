@@ -61,6 +61,8 @@ h1,h2,h3{font-family:"ZCOOL KuaiLe",sans-serif;font-weight:400;margin:0}
 .side-item .ops{display:none;gap:2px}
 .side-item:hover .ops{display:flex}
 .side-item .ops span{font-size:.8rem;padding:0 3px}
+.cat-toggle{flex:none;width:18px;text-align:center;color:var(--ink-faint);font-size:.75rem;cursor:pointer;user-select:none}
+.check-row.cat-tree{flex-direction:column;align-items:flex-start;gap:6px}
 .tag-cloud{display:flex;flex-wrap:wrap;gap:6px;padding:2px 6px}
 .tag-chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 11px;font-size:.82rem;color:var(--ink-soft)}
 .tag-chip.on{background:var(--blue-soft);border-color:var(--blue);color:var(--blue-deep);font-weight:700}
@@ -264,6 +266,8 @@ async function loadData(){
   }catch(e){data=null}
   if(!data||typeof data!=="object")data={version:1,password:null,categories:[],mediaMeta:{},bookmarks:[]};
   data.categories??=[];data.mediaMeta??={};data.bookmarks??=[];
+  const _ids=new Set(data.categories.map(c=>c.id));
+  data.categories.forEach(c=>{if(!c.parentId||c.parentId===c.id||!_ids.has(c.parentId))c.parentId=null});
 }
 let saveTimer=null;
 function saveData(immediate){
@@ -328,12 +332,18 @@ async function scan(){
 
 /* ---------- 筛选 ---------- */
 function catName(id){const c=data.categories.find(c=>c.id===id);return c?c.name:""}
+const collapsedCats=new Set(JSON.parse(localStorage.getItem("pichhome_private_collapsed")||"[]"));
+function catChildren(pid){return data.categories.filter(c=>(c.parentId||null)===(pid||null))}
+function catDescendants(id){const out=new Set([id]);const stack=[id];while(stack.length){for(const c of catChildren(stack.pop()))if(!out.has(c.id)){out.add(c.id);stack.push(c.id)}}return out}
+function catAncestors(id){const out=[];let cur=data.categories.find(c=>c.id===id);const seen=new Set();while(cur&&!seen.has(cur.id)){seen.add(cur.id);out.push(cur.id);cur=data.categories.find(c=>c.id===cur.parentId)}return out}
+function catPath(id){return catAncestors(id).reverse().map(catName).join(" / ")}
+function catTreeFlat(){const out=[];const walk=(pid,depth,seen)=>{for(const c of catChildren(pid)){if(seen.has(c.id))continue;seen.add(c.id);out.push({cat:c,depth});walk(c.id,depth+1,seen)}};walk(null,0,new Set());return out}
 function applyFilter(){
   const q=$("#search").value.trim().toLowerCase();
   if(view.tab==="bookmarks"){
     filtered=data.bookmarks.filter(b=>{
       if(view.kind==="fav"&&!b.fav)return false;
-      if(view.kind==="cat"&&!(b.cats||[]).includes(view.cat))return false;
+      if(view.kind==="cat"&&!(b.cats||[]).some(id=>catDescendants(view.cat).has(id)))return false;
       if(view.kind==="tag"&&!(b.tags||[]).includes(view.tag))return false;
       if(q&&!(b.title+" "+b.note+" "+b.url+" "+(b.tags||[]).join(" ")).toLowerCase().includes(q))return false;
       return true;
@@ -346,7 +356,7 @@ function applyFilter(){
       if(view.kind==="fav"&&!m.fav)return false;
       if(view.kind==="uncat"&&(m.cats||[]).length)return false;
       if(view.kind==="folder"&&!(f.dir===view.folder||f.dir.startsWith(view.folder+"/")))return false;
-      if(view.kind==="cat"&&!(m.cats||[]).includes(view.cat))return false;
+      if(view.kind==="cat"&&!(m.cats||[]).some(id=>catDescendants(view.cat).has(id)))return false;
       if(view.kind==="tag"&&!(m.tags||[]).includes(view.tag))return false;
       if(q&&!(f.name+" "+f.path+" "+(m.tags||[]).join(" ")).toLowerCase().includes(q))return false;
       return true;
@@ -370,25 +380,28 @@ function applyFilter(){
   }else empty.classList.add("hidden");
 }
 function crumbText(){
-  if(view.tab==="bookmarks")return view.kind==="cat"?"网址 · "+catName(view.cat):view.kind==="tag"?"网址 · #"+view.tag:view.kind==="fav"?"网址 · 收藏":"网址收藏";
+  if(view.tab==="bookmarks")return view.kind==="cat"?"网址 · "+catPath(view.cat):view.kind==="tag"?"网址 · #"+view.tag:view.kind==="fav"?"网址 · 收藏":"网址收藏";
   return {all:"全部媒体",image:"图片",video:"视频",fav:"我的收藏",uncat:"未分类"}[view.kind]
-    ||(view.kind==="folder"?"📁 "+(view.folder||"根目录"):view.kind==="cat"?"🏷️ "+catName(view.cat):"# "+view.tag);
+    ||(view.kind==="folder"?"📁 "+(view.folder||"根目录"):view.kind==="cat"?"🏷️ "+catPath(view.cat):"# "+view.tag);
 }
 
 /* ---------- 左侧栏 ---------- */
 function counts(){
   const c={all:files.size,image:0,video:0,fav:0,uncat:0,folder:{},cat:{},tag:{}};
+  const catSets={};const addCat=(key,cats)=>{(cats||[]).forEach(id=>catAncestors(id).forEach(a=>{(catSets[a]??=new Set()).add(key)}))};
   for(const f of files.values()){
     c[f.type]++;const m=peekMeta(f.path);
     if(m.fav)c.fav++;if(!(m.cats||[]).length)c.uncat++;
     let d=f.dir;while(true){c.folder[d]=(c.folder[d]||0)+1;if(!d)break;d=d.includes("/")?d.slice(0,d.lastIndexOf("/")):""}
-    (m.cats||[]).forEach(id=>c.cat[id]=(c.cat[id]||0)+1);
+    addCat(f.path,m.cats);
     (m.tags||[]).forEach(t=>c.tag[t]=(c.tag[t]||0)+1);
   }
   if(view.tab==="bookmarks"){
-    c.all=data.bookmarks.length;c.fav=data.bookmarks.filter(b=>b.fav).length;c.cat={};c.tag={};
-    data.bookmarks.forEach(b=>{(b.cats||[]).forEach(id=>c.cat[id]=(c.cat[id]||0)+1);(b.tags||[]).forEach(t=>c.tag[t]=(c.tag[t]||0)+1)});
+    c.all=data.bookmarks.length;c.fav=data.bookmarks.filter(b=>b.fav).length;c.tag={};
+    for(const k in catSets)delete catSets[k];
+    data.bookmarks.forEach(b=>{addCat(b.id,b.cats);(b.tags||[]).forEach(t=>c.tag[t]=(c.tag[t]||0)+1)});
   }
+  for(const id in catSets)c.cat[id]=catSets[id].size;
   return c;
 }
 function sideItem(kind,label,cnt,extra=""){
@@ -412,10 +425,15 @@ function renderSidebar(){
     h+=sideItem("all","🔖 全部网址",c.all)+sideItem("fav","⭐ 我的收藏",c.fav);
   }
   h+=`<div class="side-title">我的分类 <span class="script">categories</span><button class="btn ghost small" id="btn-new-cat" style="margin-left:auto;padding:2px 10px">＋</button></div>`;
-  for(const cat of data.categories){
-    const on=view.kind==="cat"&&view.cat===cat.id;
-    h+=`<div class="side-item ${on?"on":""}" data-kind="cat" data-extra="${cat.id}" role="button" style="cursor:pointer"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🏷️ ${esc(cat.name)}</span><span class="ops"><span data-cat-rename="${cat.id}" title="改名">✏️</span><span data-cat-del="${cat.id}" title="删除分类">🗑️</span></span><span class="cnt">${c.cat[cat.id]||0}</span></div>`;
-  }
+  const renderCatTree=(pid,depth)=>{
+    for(const cat of catChildren(pid)){
+      const kids=catChildren(cat.id);const collapsed=collapsedCats.has(cat.id);
+      const on=view.kind==="cat"&&view.cat===cat.id;
+      h+=`<div class="side-item ${on?"on":""}" data-kind="cat" data-extra="${cat.id}" role="button" style="cursor:pointer;padding-left:${10+depth*16}px"><span class="cat-toggle" data-cat-toggle="${cat.id}" title="${kids.length?(collapsed?"展开":"折叠"):""}">${kids.length?(collapsed?"▸":"▾"):"·"}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${depth?"📂":"🏷️"} ${esc(cat.name)}</span><span class="ops"><span data-cat-add="${cat.id}" title="新增子分类">＋</span><span data-cat-rename="${cat.id}" title="编辑分类（改名/移动）">✏️</span><span data-cat-del="${cat.id}" title="删除分类">🗑️</span></span><span class="cnt" title="含子分类共 ${c.cat[cat.id]||0} 个">${c.cat[cat.id]||0}</span></div>`;
+      if(!collapsed)renderCatTree(cat.id,depth+1);
+    }
+  };
+  renderCatTree(null,0);
   if(!data.categories.length)h+=`<div style="font-size:.84rem;color:var(--ink-faint);padding:2px 10px">还没有自定义分类，点 ＋ 新建（与硬盘文件夹互不影响）</div>`;
   const tags=Object.entries(c.tag).sort((a,b)=>b[1]-a[1]);
   h+=`<div class="side-title">标签 <span class="script">tags</span></div><div class="tag-cloud">`;
@@ -425,27 +443,30 @@ function renderSidebar(){
   if(stale&&view.tab==="media")h+=`<div style="margin-top:22px;padding:0 6px"><button class="btn ghost small" id="btn-clean-stale">清理 ${stale} 条失效记录</button></div>`;
   $("#sidebar").innerHTML=h;
   $$("#sidebar .side-item").forEach(el=>el.onclick=e=>{
-    if(e.target.dataset.catRename||e.target.dataset.catDel)return;
+    if(e.target.dataset.catRename||e.target.dataset.catDel||e.target.dataset.catAdd||e.target.dataset.catToggle)return;
     view.kind=el.dataset.kind;view.folder=el.dataset.extra;view.cat=el.dataset.extra;view.tag=null;
     $("#sidebar").classList.remove("open");renderSidebar();applyFilter();
   });
   $$("#sidebar [data-tag]").forEach(el=>el.onclick=()=>{view.kind="tag";view.tag=el.dataset.tag;$("#sidebar").classList.remove("open");renderSidebar();applyFilter()});
-  const nc=$("#btn-new-cat");if(nc)nc.onclick=async()=>{
-    const name=prompt("新分类名称（只在网站里分类，不动硬盘文件夹）：");if(!name||!name.trim())return;
-    data.categories.push({id:"c"+Date.now().toString(36),name:name.trim()});saveData();renderSidebar();toast("分类已创建");
-  };
-  $$("#sidebar [data-cat-rename]").forEach(el=>el.onclick=()=>{
-    const cat=data.categories.find(x=>x.id===el.dataset.catRename);const name=prompt("分类改名：",cat.name);
-    if(name&&name.trim()){cat.name=name.trim();saveData();renderSidebar();applyFilter()}
+  const nc=$("#btn-new-cat");if(nc)nc.onclick=()=>editCategory(null,null);
+  $$("#sidebar [data-cat-add]").forEach(el=>el.onclick=()=>editCategory(null,el.dataset.catAdd));
+  $$("#sidebar [data-cat-toggle]").forEach(el=>el.onclick=()=>{
+    const id=el.dataset.catToggle;
+    if(collapsedCats.has(id))collapsedCats.delete(id);else collapsedCats.add(id);
+    localStorage.setItem("pichhome_private_collapsed",JSON.stringify([...collapsedCats]));
+    renderSidebar();
   });
+  $$("#sidebar [data-cat-rename]").forEach(el=>el.onclick=()=>editCategory(el.dataset.catRename,null));
   $$("#sidebar [data-cat-del]").forEach(el=>el.onclick=()=>{
     const cat=data.categories.find(x=>x.id===el.dataset.catDel);
-    if(!confirm("删除分类「"+cat.name+"」？只删分类记录，不删任何文件。"))return;
+    const kids=catChildren(cat.id);
+    if(!confirm("删除分类「"+cat.name+"」？只删分类记录，不删任何文件。"+(kids.length?"\n它的 "+kids.length+" 个子分类将上移到上一级。":"")))return;
+    kids.forEach(k=>k.parentId=cat.parentId||null);
     data.categories=data.categories.filter(x=>x.id!==cat.id);
     Object.values(data.mediaMeta).forEach(m=>m.cats=(m.cats||[]).filter(id=>id!==cat.id));
     data.bookmarks.forEach(b=>b.cats=(b.cats||[]).filter(id=>id!==cat.id));
     if(view.kind==="cat"&&view.cat===cat.id)view.kind="all";
-    saveData();renderSidebar();applyFilter();
+    saveData();renderSidebar();applyFilter();toast("分类已删除");
   });
   const cs=$("#btn-clean-stale");if(cs)cs.onclick=()=>{
     Object.keys(data.mediaMeta).filter(p=>!files.has(p)).forEach(p=>delete data.mediaMeta[p]);
@@ -599,15 +620,43 @@ function openModal(html){
   $(".modal-bg").onclick=e=>{if(e.target.classList.contains("modal-bg"))closeModal()};
 }
 function closeModal(){$("#modal-root").innerHTML=""}
+function parentOptions(excludeId,selectedId){
+  const banned=excludeId?catDescendants(excludeId):new Set();
+  let h=`<option value="" ${!selectedId?"selected":""}>（顶级分类）</option>`;
+  for(const {cat,depth} of catTreeFlat()){
+    if(banned.has(cat.id))continue;
+    h+=`<option value="${cat.id}" ${cat.id===selectedId?"selected":""}>${"　".repeat(depth)}${depth?"└ ":""}${esc(cat.name)}</option>`;
+  }
+  return h;
+}
+function editCategory(id,presetParent){
+  const cat=id?data.categories.find(c=>c.id===id):null;
+  openModal(`<h2>${cat?"编辑分类":"新建分类"}</h2>
+    <label>分类名称</label><input class="field" id="cat-name" value="${esc(cat?cat.name:"")}" placeholder="例如：人物 / 风景 / 教程">
+    <label>上级分类（选顶级则为一级分类）</label>
+    <select class="field" id="cat-parent">${parentOptions(id,cat?cat.parentId:presetParent)}</select>
+    <div style="font-size:.84rem;color:var(--ink-faint)">分类只存在网站数据里，不动硬盘文件夹；点上级分类会显示它和全部子分类的文件。</div>
+    <div class="modal-ops"><button class="btn ghost" id="cat-cancel">取消</button><button class="btn" id="cat-ok">${cat?"保存":"创建"}</button></div>`);
+  $("#cat-cancel").onclick=closeModal;
+  $("#cat-ok").onclick=()=>{
+    const name=$("#cat-name").value.trim();if(!name){toast("分类名称不能为空");return}
+    const parentId=$("#cat-parent").value||null;
+    if(cat){cat.name=name;cat.parentId=parentId;collapsedCats.delete(parentId)}
+    else{data.categories.push({id:"c"+Date.now().toString(36),name,parentId});if(parentId)collapsedCats.delete(parentId)}
+    localStorage.setItem("pichhome_private_collapsed",JSON.stringify([...collapsedCats]));
+    saveData();closeModal();renderSidebar();applyFilter();toast(cat?"分类已保存":"分类已创建");
+  };
+  setTimeout(()=>$("#cat-name").focus(),50);
+}
 function catChecks(selectedIds){
   if(!data.categories.length)return '<span style="font-size:.86rem;color:var(--ink-faint)">还没有分类，先在左侧栏点 ＋ 新建</span>';
-  return data.categories.map(c=>`<label><input type="checkbox" class="cat-check" value="${c.id}" ${selectedIds.includes(c.id)?"checked":""}>${esc(c.name)}</label>`).join("");
+  return catTreeFlat().map(({cat:c,depth})=>`<label style="margin-left:${depth*20}px"><input type="checkbox" class="cat-check" value="${c.id}" ${selectedIds.includes(c.id)?"checked":""}>${depth?"└ ":"🏷️ "}${esc(c.name)}</label>`).join("");
 }
 function editMeta(paths,fromViewer){
   const single=paths.length===1;const m0=single?peekMeta(paths[0]):{cats:[],tags:[],fav:false};
   openModal(`<h2>${single?"分类 / 标签":"批量分类 / 标签（"+paths.length+" 个文件）"}</h2>
     ${single?`<div style="font-size:.86rem;color:var(--ink-faint);word-break:break-all">${esc(paths[0])}</div>`:""}
-    <label>自定义分类（不动硬盘文件夹）</label><div class="check-row">${catChecks(m0.cats||[])}</div>
+    <label>自定义分类（不动硬盘文件夹）</label><div class="check-row cat-tree">${catChecks(m0.cats||[])}</div>
     <label>标签（逗号或空格分隔${single?"":"，将追加到每个文件"}）</label>
     <input class="field" id="m-tags" value="${esc((m0.tags||[]).join(" "))}" placeholder="例如：收藏 壁纸">
     <label style="display:flex;align-items:center;gap:6px;font-weight:500"><input type="checkbox" id="m-fav" ${m0.fav?"checked":""} style="accent-color:var(--pink-deep)">⭐ 收藏${single?"":"（勾选则全部收藏）"}</label>
@@ -661,7 +710,7 @@ function updateBatchBar(){
 $("#btn-import").onclick=()=>{
   let dest="根目录";
   if(view.kind==="folder")dest="文件夹「"+(view.folder||"根目录")+"」";
-  if(view.kind==="cat")dest="根目录，并自动打上分类「"+catName(view.cat)+"」";
+  if(view.kind==="cat")dest="根目录，并自动打上分类「"+catPath(view.cat)+"」";
   if(!confirm("导入的文件将写入："+dest+"\n继续选择文件？"))return;
   $("#file-picker").click();
 };
@@ -699,7 +748,7 @@ function editBookmark(id){
     <label>封面图（自己上传）</label>
     <img class="cover-preview ${b.cover?"":"hidden"}" id="bm-cover-img" alt="">
     <button class="btn ghost small" id="bm-cover-btn" style="margin-top:8px">🖼️ 选择封面图</button>
-    <label>分类</label><div class="check-row">${catChecks(b.cats||[])}</div>
+    <label>分类</label><div class="check-row cat-tree">${catChecks(b.cats||[])}</div>
     <label>标签（逗号或空格分隔）</label><input class="field" id="bm-tags" value="${esc((b.tags||[]).join(" "))}">
     <label style="display:flex;align-items:center;gap:6px;font-weight:500"><input type="checkbox" id="bm-fav" ${b.fav?"checked":""} style="accent-color:var(--pink-deep)">⭐ 收藏</label>
     <div class="err" id="bm-err"></div>
