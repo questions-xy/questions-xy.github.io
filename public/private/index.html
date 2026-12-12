@@ -247,7 +247,7 @@ body.drag-selecting .card{cursor:crosshair}
     <main class="main">
       <div class="toolbar">
         <span class="crumb" id="crumb">全部</span>
-        <span class="total" id="total"></span><span class="multi-hint hidden" id="multi-hint">拖拽框选 · 按住 Ctrl 拖拽取消框内选择</span>
+        <span class="total" id="total"></span><span class="multi-hint hidden" id="multi-hint">拖拽框选 · 按住 Ctrl 拖拽取消框内选择</span><button class="btn ghost small hidden" id="btn-select-all" title="选中当前筛选范围内的全部文件（Ctrl+A）">全选</button><span class="total hidden" id="selected-count"></span>
         <div class="type-filter" id="type-filter" title="在当前文件夹/分类范围内按类型筛选">
           <button data-type="all" class="on">全部<span class="n"></span></button>
           <button data-type="image">🖼️ 图片<span class="n"></span></button>
@@ -1209,8 +1209,38 @@ async function deleteFiles(paths,skipRefresh){
   return ok>0;
 }
 
-/* ---------- 批量栏 ---------- */
+/* ---------- 批量栏 / 全选 ---------- */
+function allFilteredSelected(){return view.tab==="media"&&filtered.length>0&&filtered.every(f=>selected.has(f.path))}
+function updateSelectAllBtn(){
+  const btn=$("#btn-select-all"),cnt=$("#selected-count");
+  const show=document.body.classList.contains("multi")&&view.tab==="media";
+  btn.classList.toggle("hidden",!show);cnt.classList.toggle("hidden",!show);
+  $("#multi-hint").classList.toggle("hidden",!show);
+  if(!show)return;
+  btn.textContent=allFilteredSelected()?"取消全选":"全选";
+  btn.disabled=!filtered.length;
+  cnt.textContent="已选 "+selected.size+" / "+filtered.length+" 个";
+}
+function toggleSelectAll(){
+  if(view.tab!=="media"||!filtered.length)return;
+  const target=!allFilteredSelected();
+  filtered.forEach(f=>target?selected.add(f.path):selected.delete(f.path));
+  $$("#grid .card.media").forEach(card=>{
+    const on=selected.has(card.dataset.path),box=card.querySelector(".sel-box");
+    card.classList.toggle("sel",on);if(box)box.checked=on;
+  });
+  updateBatchBar();
+}
+$("#btn-select-all").onclick=toggleSelectAll;
+document.addEventListener("keydown",e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.altKey||e.key.toLowerCase()!=="a")return;
+  if(!document.body.classList.contains("multi")||view.tab!=="media")return;
+  if(!$("#viewer").classList.contains("hidden")||$("#modal-root").innerHTML.trim())return;
+  if(e.target.matches&&e.target.matches("input,textarea,select,[contenteditable]"))return;
+  e.preventDefault();toggleSelectAll();
+});
 function updateBatchBar(){
+  updateSelectAllBtn();
   const bar=$("#batchbar");
   if(!selected.size){bar.classList.add("hidden");bar.innerHTML="";return}
   bar.classList.remove("hidden");
@@ -1290,8 +1320,9 @@ function updateBatchBar(){
   if(localStorage.getItem("pichhome_private_show_info")==="1"){document.body.classList.add("show-info");infoBtn.classList.add("toggle-on")}
   infoBtn.onclick=()=>{const on=document.body.classList.toggle("show-info");infoBtn.classList.toggle("toggle-on",on);
     localStorage.setItem("pichhome_private_show_info",on?"1":"0");scheduleRelayout()};
-  multiBtn.onclick=()=>{stopPreview();const on=document.body.classList.toggle("multi");multiBtn.classList.toggle("toggle-on",on);$("#multi-hint").classList.toggle("hidden",!on||view.tab!=="media");
-    if(!on){selected.clear();$$("#grid .sel-box").forEach(b=>b.checked=false);$$("#grid .card.sel").forEach(c=>c.classList.remove("sel"));updateBatchBar()}};
+  multiBtn.onclick=()=>{stopPreview();const on=document.body.classList.toggle("multi");multiBtn.classList.toggle("toggle-on",on);
+    if(!on){selected.clear();$$("#grid .sel-box").forEach(b=>b.checked=false);$$("#grid .card.sel").forEach(c=>c.classList.remove("sel"))}
+    updateBatchBar()};
 })();
 
 /* ---------- 导入文件 ---------- */
