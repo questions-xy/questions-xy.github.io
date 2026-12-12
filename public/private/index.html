@@ -110,6 +110,11 @@ body.show-info .overlay{display:none}
 .sel-box{position:absolute;left:8px;top:8px;width:24px;height:24px;accent-color:var(--pink-deep);z-index:3;cursor:pointer;display:none}
 body.multi .sel-box{display:block}
 body.multi .card{cursor:pointer}
+body.drag-selecting{user-select:none;-webkit-user-select:none;cursor:crosshair}
+body.drag-selecting .card{cursor:crosshair}
+.drag-rect{position:fixed;z-index:80;border:1.5px solid var(--pink-deep);background:rgba(244,154,193,.22);border-radius:6px;pointer-events:none}
+.card.drag-sel{outline:3px solid var(--pink);outline-offset:-3px}
+.multi-hint{font-size:.82rem;color:var(--pink-deep);background:var(--pink-soft);border-radius:999px;padding:4px 14px;font-weight:700}
 .card-body{padding:10px 12px 12px}
 .card-name{font-weight:700;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card-meta{font-size:.78rem;color:var(--ink-faint);display:flex;gap:8px;flex-wrap:wrap}
@@ -223,7 +228,7 @@ body.multi .card{cursor:pointer}
     <main class="main">
       <div class="toolbar">
         <span class="crumb" id="crumb">全部</span>
-        <span class="total" id="total"></span>
+        <span class="total" id="total"></span><span class="multi-hint hidden" id="multi-hint">拖拽框选 · 按住 Ctrl 拖拽取消框内选择</span>
         <span style="flex:1"></span>
         <label style="font-size:.86rem;color:var(--ink-soft)">排序
           <select id="sort"><option value="mtime">修改时间</option><option value="name">文件名</option><option value="size">大小</option></select>
@@ -987,13 +992,74 @@ function updateBatchBar(){
   $("#b-clear").onclick=()=>{selected.clear();updateBatchBar();applyFilter()};
 }
 
+
+/* ---------- 多选拖拽框选 ---------- */
+(function(){
+  const grid=$("#grid");
+  let drag=null,suppressClickUntil=0;
+  grid.addEventListener("dragstart",e=>{if(document.body.classList.contains("multi"))e.preventDefault()});
+  grid.addEventListener("click",e=>{if(Date.now()<suppressClickUntil){e.preventDefault();e.stopPropagation()}},true);
+  grid.addEventListener("mousedown",e=>{
+    if(e.button!==0||!document.body.classList.contains("multi")||view.tab!=="media")return;
+    if(e.target.closest("button"))return;
+    drag={x0:e.pageX,y0:e.pageY,x1:e.pageX,y1:e.pageY,cx:e.clientX,cy:e.clientY,active:false,remove:e.ctrlKey||e.metaKey,rectEl:null,raf:0};
+  });
+  function rectPage(){return{left:Math.min(drag.x0,drag.x1),right:Math.max(drag.x0,drag.x1),top:Math.min(drag.y0,drag.y1),bottom:Math.max(drag.y0,drag.y1)}}
+  function paint(){
+    const r=rectPage();
+    if(!drag.rectEl){drag.rectEl=document.createElement("div");drag.rectEl.className="drag-rect";document.body.appendChild(drag.rectEl)}
+    drag.rectEl.style.left=(r.left-scrollX)+"px";drag.rectEl.style.top=(r.top-scrollY)+"px";
+    drag.rectEl.style.width=(r.right-r.left)+"px";drag.rectEl.style.height=(r.bottom-r.top)+"px";
+    $$("#grid .card.media").forEach(card=>{
+      const b=card.getBoundingClientRect();
+      const hit=b.left+scrollX<r.right&&b.right+scrollX>r.left&&b.top+scrollY<r.bottom&&b.bottom+scrollY>r.top;
+      card.classList.toggle("drag-sel",hit);
+    });
+  }
+  function autoScroll(){
+    if(!drag||!drag.active)return;
+    const edge=70,maxSpeed=18;let dy=0;
+    if(drag.cy<edge)dy=-Math.ceil(maxSpeed*(1-drag.cy/edge));
+    else if(drag.cy>innerHeight-edge)dy=Math.ceil(maxSpeed*(1-(innerHeight-drag.cy)/edge));
+    if(dy){scrollBy(0,dy);drag.x1=drag.cx+scrollX;drag.y1=drag.cy+scrollY;paint()}
+    drag.raf=requestAnimationFrame(autoScroll);
+  }
+  addEventListener("mousemove",e=>{
+    if(!drag)return;
+    drag.cx=e.clientX;drag.cy=e.clientY;drag.x1=e.pageX;drag.y1=e.pageY;
+    if(!drag.active){
+      if(Math.hypot(drag.x1-drag.x0,drag.y1-drag.y0)<6)return;
+      drag.active=true;document.body.classList.add("drag-selecting");drag.raf=requestAnimationFrame(autoScroll);
+    }
+    e.preventDefault();paint();
+  });
+  addEventListener("mouseup",()=>{
+    if(!drag)return;
+    const wasActive=drag.active,remove=drag.remove;
+    cancelAnimationFrame(drag.raf);
+    if(drag.rectEl)drag.rectEl.remove();
+    document.body.classList.remove("drag-selecting");
+    if(wasActive){
+      suppressClickUntil=Date.now()+250;
+      $$("#grid .card.media.drag-sel").forEach(card=>{
+        card.classList.remove("drag-sel");
+        const path=card.dataset.path,box=card.querySelector(".sel-box");
+        if(remove){selected.delete(path);card.classList.remove("sel");if(box)box.checked=false}
+        else{selected.add(path);card.classList.add("sel");if(box)box.checked=true}
+      });
+      updateBatchBar();
+    }
+    drag=null;
+  });
+})();
+
 /* ---------- 显示信息 / 多选开关 ---------- */
 (function(){
   const infoBtn=$("#btn-info"),multiBtn=$("#btn-multi");
   if(localStorage.getItem("pichhome_private_show_info")==="1"){document.body.classList.add("show-info");infoBtn.classList.add("toggle-on")}
   infoBtn.onclick=()=>{const on=document.body.classList.toggle("show-info");infoBtn.classList.toggle("toggle-on",on);
     localStorage.setItem("pichhome_private_show_info",on?"1":"0");scheduleRelayout()};
-  multiBtn.onclick=()=>{stopPreview();const on=document.body.classList.toggle("multi");multiBtn.classList.toggle("toggle-on",on);
+  multiBtn.onclick=()=>{stopPreview();const on=document.body.classList.toggle("multi");multiBtn.classList.toggle("toggle-on",on);$("#multi-hint").classList.toggle("hidden",!on||view.tab!=="media");
     if(!on){selected.clear();$$("#grid .sel-box").forEach(b=>b.checked=false);$$("#grid .card.sel").forEach(c=>c.classList.remove("sel"));updateBatchBar()}};
 })();
 
