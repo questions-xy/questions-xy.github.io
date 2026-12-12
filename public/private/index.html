@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>🔒 隐私收藏</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+SC:wght@400;500;700;900&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#fdfaf4;--ink:#3d4a63;--pink:#f49ac1;--pink-deep:#e56b9f;--blue:#7ec3e8;--line:#e8dfd2}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font-family:"Noto Sans SC",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+background:var(--paper);background-image:radial-gradient(rgba(244,154,193,.16) 1.5px,transparent 1.6px),radial-gradient(rgba(126,195,232,.16) 1.5px,transparent 1.6px);background-size:26px 26px,26px 26px;background-position:0 0,13px 13px}
+.wrap{max-width:900px;margin:0 auto;padding:28px 18px 90px}
+h1{font-family:"ZCOOL KuaiLe",sans-serif;font-weight:400;font-size:2.3rem;margin:8px 0 4px}
+.script{font-family:"Caveat",cursive;color:var(--blue);font-size:1.4rem}
+.sub{color:#7a8699;margin-bottom:18px;line-height:1.7}.sub a{color:var(--pink-deep)}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px;margin-bottom:18px;box-shadow:0 6px 24px rgba(61,74,99,.06)}
+label{display:block;font-weight:700;margin:14px 0 6px;font-size:.92rem}
+input[type=text],input[type=password],input[type=url],input[type=search],textarea{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fffdf8;color:var(--ink)}
+textarea{min-height:70px;resize:vertical}
+button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:10px 20px;cursor:pointer;background:var(--pink);color:#fff}
+button:hover{background:var(--pink-deep)}button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+button.blue{background:var(--blue)}button.danger{background:#fff;color:#d9534f;border:1px solid #f0c9c7}
+button.small{padding:6px 14px;font-size:.88rem}button:disabled{opacity:.5;cursor:wait}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.grow{flex:1}
+.msg{padding:12px 16px;border-radius:12px;margin:14px 0;display:none;line-height:1.7}
+.msg.ok{display:block;background:#e7f6ec;color:#1e7a3c}.msg.err{display:block;background:#fdecec;color:#b3261e}
+.hint{color:#7a8699;font-size:.88rem;line-height:1.75}.hidden{display:none!important}
+.warn{background:#fff7e8;border:1px dashed #f0c36d;border-radius:14px;padding:14px 16px;line-height:1.8;font-size:.92rem;margin:14px 0}
+.item{display:flex;gap:16px;padding:16px;border:1px solid var(--line);border-radius:16px;margin-bottom:12px;background:#fffdf8}
+.item img{width:150px;height:104px;object-fit:cover;border-radius:12px;flex:none;background:#f3ece0}
+.item .t{font-weight:900;font-size:1.05rem;word-break:break-all}
+.item .t a{color:var(--ink);text-decoration:none}.item .t a:hover{color:var(--pink-deep)}
+.item .u{color:var(--pink-deep);font-size:.88rem;word-break:break-all}
+.item .n{color:#5b6a82;line-height:1.7;white-space:pre-wrap;word-break:break-word;margin-top:4px}
+.item .d{color:#9aa7ba;font-size:.82rem;margin-top:6px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.toolbar input{flex:1;min-width:180px}
+@media(max-width:640px){
+ .wrap{padding:18px 12px 80px}h1{font-size:1.9rem}
+ .item{flex-direction:column}.item img{width:100%;height:180px}
+ input,textarea{font-size:16px}
+ .toolbar button{padding:10px 14px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🔒 隐私收藏 <span class="script">private</span></h1>
+<div class="sub">这里收藏的网站、图片和备注都用你的密码加密后才存到仓库里。</div>
+<div id="msg" class="msg"></div>
+
+<div id="no-token" class="card hidden">
+  <p><b>这台浏览器还没有登录密钥。</b></p>
+  <p class="hint">隐私收藏的密文存在你的 GitHub 仓库里，读取和保存都需要密钥。先去 <a href="/admin/">/admin/ 编辑模式</a> 登录一次（粘贴密钥），再回到这个页面即可。密钥和隐私密码是两回事：密钥管「能不能读写仓库」，隐私密码管「能不能解开内容」。</p>
+</div>
+
+<div id="lock-screen" class="card hidden">
+  <div class="warn">
+    🔐 <b>这里的内容是真加密的。</b>别人打开这个页面只能看到密码框，仓库里存的也只是一堆密文，没有你的隐私密码谁都解不开——包括我。<br>
+    ⚠️ <b>密码忘了，内容就永远找不回了</b>，没有任何找回方式。请用一个够长、只有你知道的强密码，并自己记好。不要把密码发到任何聊天里。
+  </div>
+  <div id="setup-box" class="hidden">
+    <p><b>第一次使用：设置你的隐私密码</b></p>
+    <label>隐私密码（至少 8 位，建议更长）</label>
+    <input type="password" id="new-pass" autocomplete="new-password">
+    <label>再输一次确认</label>
+    <input type="password" id="new-pass2" autocomplete="new-password">
+    <p style="margin-top:16px"><button id="setup-btn">设置密码并创建收藏库</button></p>
+  </div>
+  <div id="unlock-box" class="hidden">
+    <label>输入隐私密码解锁</label>
+    <input type="password" id="pass" autocomplete="current-password" placeholder="你的隐私密码">
+    <p style="margin-top:16px"><button id="unlock-btn">🔓 解锁</button></p>
+  </div>
+  <p class="hint" id="lock-hint"></p>
+</div>
+
+<div id="main" class="hidden">
+  <div class="toolbar">
+    <input type="search" id="search" placeholder="搜索标题 / 网址 / 备注…">
+    <button id="add-btn">＋ 新增收藏</button>
+    <button id="lock-btn" class="ghost">🔒 锁定</button>
+  </div>
+
+  <div id="editor" class="card hidden">
+    <b id="editor-title">新增收藏</b>
+    <label>标题</label>
+    <input type="text" id="f-title" placeholder="给这个收藏起个名字">
+    <label>网址（可空）</label>
+    <input type="url" id="f-url" placeholder="https://…">
+    <label>备注（可空）</label>
+    <textarea id="f-note" placeholder="想记下来的话…"></textarea>
+    <label>图片（可选，会压缩后加密存入）</label>
+    <div class="row">
+      <button type="button" class="ghost small" id="f-img-btn">选择图片</button>
+      <button type="button" class="ghost small hidden" id="f-img-clear">移除图片</button>
+      <span class="hint" id="f-img-name"></span>
+    </div>
+    <img id="f-img-preview" class="hidden" style="max-width:260px;border-radius:12px;margin-top:10px" alt="">
+    <input type="file" id="f-img" accept="image/*" class="hidden">
+    <div class="row" style="margin-top:18px">
+      <button id="save-item-btn">保存收藏</button>
+      <button class="ghost" id="cancel-item-btn">取消</button>
+    </div>
+  </div>
+
+  <div id="list"></div>
+  <p class="hint" id="empty-hint"></p>
+
+  <div class="card">
+    <b>管理</b>
+    <div class="row" style="margin-top:12px">
+      <button class="ghost small" id="export-btn">导出密文备份</button>
+      <button class="ghost small" id="import-btn">导入密文备份</button>
+      <button class="ghost small" id="change-pass-btn">修改隐私密码</button>
+      <input type="file" id="import-file" accept=".json,application/json" class="hidden">
+    </div>
+    <div id="change-pass-box" class="hidden">
+      <label>新隐私密码（至少 8 位）</label>
+      <input type="password" id="chg-pass" autocomplete="new-password">
+      <label>再输一次确认</label>
+      <input type="password" id="chg-pass2" autocomplete="new-password">
+      <p style="margin-top:14px"><button id="chg-confirm-btn">确认修改并重新加密</button></p>
+    </div>
+    <p class="hint">导出的是加密后的备份文件，没有密码同样解不开，可以放心存到网盘。导入会覆盖当前收藏库（导入后用备份对应的密码解锁）。</p>
+  </div>
+</div>
+</div>
+
+<script>
+const API='https://api.github.com/repos/questions-xy/questions-xy.github.io';
+const DATA_PATH='public/private-data.json';
+const ITER=310000;
+const $=id=>document.getElementById(id);
+let token=localStorage.getItem('pichhome_token')||'';
+let cipher=null;      // {v,salt,iv,iter,data} base64 fields
+let cipherSha=null;   // repo file sha
+let items=null;       // decrypted array
+let password=null;    // memory only
+let editingId=null, pendingImage='';
+
+function msg(text,ok){const m=$('msg');m.textContent=text;m.className='msg '+(ok?'ok':'err');if(ok)setTimeout(()=>{m.className='msg'},5000);}
+async function gh(path,opts={}){
+  const r=await fetch(API+path,{...opts,headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','Content-Type':'application/json'}});
+  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error('GitHub '+r.status+' '+(j.message||''));}
+  return r.status===204?null:r.json();
+}
+const b64e=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s);};
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const utf8e=s=>new TextEncoder().encode(s);
+const utf8d=b=>new TextDecoder().decode(b);
+
+async function deriveKey(pass,salt,iter){
+  const base=await crypto.subtle.importKey('raw',utf8e(pass),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function encryptItems(pass,list){
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const key=await deriveKey(pass,salt,ITER);
+  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,utf8e(JSON.stringify(list)));
+  return {v:1,alg:'AES-GCM-256',kdf:'PBKDF2-SHA256',iter:ITER,salt:b64e(salt),iv:b64e(iv),data:b64e(data)};
+}
+async function decryptItems(pass,c){
+  const key=await deriveKey(pass,b64d(c.salt),c.iter||ITER);
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(c.iv)},key,b64d(c.data));
+  return JSON.parse(utf8d(plain));
+}
+async function loadCipher(){
+  try{
+    const f=await gh('/contents/'+DATA_PATH+'?ref=main');
+    cipherSha=f.sha;
+    cipher=JSON.parse(utf8d(b64d(f.content.replace(/\n/g,''))));
+    return true;
+  }catch(e){
+    if(String(e.message).includes('404')){cipher=null;cipherSha=null;return false;}
+    throw e;
+  }
+}
+async function saveCipher(){
+  cipher=await encryptItems(password,items);
+  const body={message:'update private collection (encrypted)',content:btoa(unescape(encodeURIComponent(JSON.stringify(cipher,null,2)+'\n'))),branch:'main'};
+  if(cipherSha)body.sha=cipherSha;
+  const r=await gh('/contents/'+DATA_PATH,{method:'PUT',body:JSON.stringify(body)});
+  cipherSha=r.content.sha;
+}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function render(){
+  const q=$('search').value.trim().toLowerCase();
+  const list=items.filter(it=>!q||(it.title+' '+it.url+' '+it.note).toLowerCase().includes(q));
+  $('list').innerHTML=list.map(it=>`
+    <div class="item">
+      ${it.image?`<img src="${it.image}" alt="">`:''}
+      <div class="grow">
+        <div class="t">${it.url?`<a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)||esc(it.url)}</a>`:esc(it.title)}</div>
+        ${it.url?`<div class="u">${esc(it.url)}</div>`:''}
+        ${it.note?`<div class="n">${esc(it.note)}</div>`:''}
+        <div class="d">${new Date(it.created).toLocaleString('zh-CN')}</div>
+        <div class="row" style="margin-top:10px">
+          <button class="ghost small" data-edit="${it.id}">编辑</button>
+          <button class="danger small" data-del="${it.id}">删除</button>
+        </div>
+      </div>
+    </div>`).join('');
+  $('empty-hint').textContent=items.length===0?'收藏库是空的，点「＋ 新增收藏」加第一条吧。':(list.length===0?'没有匹配的收藏。':'共 '+items.length+' 条收藏，全部加密存储。');
+  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEditor(b.dataset.edit));
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+    const it=items.find(x=>x.id===b.dataset.del);
+    if(!confirm('删除收藏「'+(it.title||it.url)+'」吗？'))return;
+    items=items.filter(x=>x.id!==it.id);
+    try{await saveCipher();render();msg('已删除并保存。',true);}catch(e){msg('保存失败：'+e.message);}
+  });
+}
+function showMain(){$('lock-screen').classList.add('hidden');$('main').classList.remove('hidden');render();}
+function openEditor(id){
+  editingId=id||null;pendingImage='';
+  const it=id?items.find(x=>x.id===id):null;
+  $('editor-title').textContent=it?'编辑收藏':'新增收藏';
+  $('f-title').value=it?it.title:'';$('f-url').value=it?it.url:'';$('f-note').value=it?it.note:'';
+  pendingImage=it?it.image||'':'';
+  updateImgPreview();
+  $('editor').classList.remove('hidden');
+  $('editor').scrollIntoView({behavior:'smooth'});
+}
+function updateImgPreview(){
+  const p=$('f-img-preview');
+  if(pendingImage){p.src=pendingImage;p.classList.remove('hidden');$('f-img-clear').classList.remove('hidden');$('f-img-name').textContent='已选图片';}
+  else{p.classList.add('hidden');$('f-img-clear').classList.add('hidden');$('f-img-name').textContent='';}
+}
+$('f-img-btn').onclick=()=>$('f-img').click();
+$('f-img-clear').onclick=()=>{pendingImage='';updateImgPreview();};
+$('f-img').onchange=()=>{
+  const file=$('f-img').files[0];if(!file)return;
+  const img=new Image();
+  img.onload=()=>{
+    const scale=Math.min(1,800/img.width);
+    const c=document.createElement('canvas');
+    c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    pendingImage=c.toDataURL('image/jpeg',0.8);
+    URL.revokeObjectURL(img.src);updateImgPreview();
+  };
+  img.src=URL.createObjectURL(file);
+};
+$('add-btn').onclick=()=>openEditor(null);
+$('cancel-item-btn').onclick=()=>$('editor').classList.add('hidden');
+$('save-item-btn').onclick=async()=>{
+  const title=$('f-title').value.trim(),url=$('f-url').value.trim(),note=$('f-note').value.trim();
+  if(!title&&!url){msg('标题和网址至少填一个。');return;}
+  if(editingId){
+    const it=items.find(x=>x.id===editingId);
+    Object.assign(it,{title,url,note,image:pendingImage});
+  }else{
+    items.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),title,url,note,image:pendingImage,created:Date.now()});
+  }
+  $('save-item-btn').disabled=true;
+  try{await saveCipher();$('editor').classList.add('hidden');render();msg('已加密保存。',true);}
+  catch(e){msg('保存失败：'+e.message);}
+  $('save-item-btn').disabled=false;
+};
+$('search').oninput=render;
+$('lock-btn').onclick=()=>{
+  items=null;password=null;editingId=null;pendingImage='';
+  $('list').innerHTML='';$('search').value='';$('pass').value='';
+  $('main').classList.add('hidden');$('editor').classList.add('hidden');
+  $('lock-screen').classList.remove('hidden');
+  $('unlock-box').classList.remove('hidden');$('setup-box').classList.add('hidden');
+};
+$('export-btn').onclick=()=>{
+  const blob=new Blob([JSON.stringify(cipher,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='private-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();
+  URL.revokeObjectURL(a.href);
+};
+$('import-btn').onclick=()=>$('import-file').click();
+$('import-file').onchange=async()=>{
+  const file=$('import-file').files[0];if(!file)return;
+  try{
+    const c=JSON.parse(await file.text());
+    if(!c.salt||!c.iv||!c.data)throw new Error('不是有效的密文备份');
+    if(!confirm('导入会覆盖当前收藏库，确定吗？导入后需要用备份对应的密码重新解锁。'))return;
+    cipher=c;
+    const body={message:'import private collection backup (encrypted)',content:btoa(unescape(encodeURIComponent(JSON.stringify(cipher,null,2)+'\n'))),branch:'main'};
+    if(cipherSha)body.sha=cipherSha;
+    const r=await gh('/contents/'+DATA_PATH,{method:'PUT',body:JSON.stringify(body)});
+    cipherSha=r.content.sha;
+    msg('备份已导入，请锁定后用备份的密码解锁。',true);
+    $('lock-btn').click();
+  }catch(e){msg('导入失败：'+e.message);}
+};
+$('change-pass-btn').onclick=()=>$('change-pass-box').classList.toggle('hidden');
+$('chg-confirm-btn').onclick=async()=>{
+  const p1=$('chg-pass').value,p2=$('chg-pass2').value;
+  if(p1.length<8){msg('新密码至少 8 位。');return;}
+  if(p1!==p2){msg('两次输入的新密码不一致。');return;}
+  password=p1;
+  try{await saveCipher();$('chg-pass').value='';$('chg-pass2').value='';$('change-pass-box').classList.add('hidden');msg('密码已修改，收藏已用新密码重新加密。',true);}
+  catch(e){msg('修改失败：'+e.message);}
+};
+$('setup-btn').onclick=async()=>{
+  const p1=$('new-pass').value,p2=$('new-pass2').value;
+  if(p1.length<8){msg('密码至少 8 位，建议用一句只有你知道的话。');return;}
+  if(p1!==p2){msg('两次输入的密码不一致。');return;}
+  password=p1;items=[];
+  $('setup-btn').disabled=true;
+  try{await saveCipher();showMain();msg('收藏库已创建，点「＋ 新增收藏」加第一条吧。',true);}
+  catch(e){msg('创建失败：'+e.message);password=null;items=null;}
+  $('setup-btn').disabled=false;
+};
+async function unlock(){
+  const pass=$('pass').value;
+  if(!pass){msg('请输入隐私密码。');return;}
+  $('unlock-btn').disabled=true;$('lock-hint').textContent='解锁中（密钥派生需要一两秒）…';
+  try{
+    items=await decryptItems(pass,cipher);
+    password=pass;$('pass').value='';$('lock-hint').textContent='';
+    showMain();
+  }catch(e){
+    $('lock-hint').textContent='';
+    msg('密码不对，解不开。再想想，密码没有找回方式。');
+  }
+  $('unlock-btn').disabled=false;
+}
+$('unlock-btn').onclick=unlock;
+$('pass').addEventListener('keydown',e=>{if(e.key==='Enter')unlock();});
+
+(async()=>{
+  if(!token){$('no-token').classList.remove('hidden');return;}
+  if(!crypto.subtle){msg('这个浏览器不支持 WebCrypto 加密，请用较新的浏览器并通过 https 打开。');return;}
+  try{
+    const exists=await loadCipher();
+    $('lock-screen').classList.remove('hidden');
+    if(exists){$('unlock-box').classList.remove('hidden');$('pass').focus();}
+    else{$('setup-box').classList.remove('hidden');$('new-pass').focus();}
+  }catch(e){msg('读取收藏库失败：'+e.message+'（密钥可能已过期，去 /admin/ 重新登录一次）');}
+})();
+</script>
+</body>
+</html>
