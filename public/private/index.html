@@ -234,6 +234,7 @@ body.drag-selecting .card{cursor:crosshair}
     <input class="search" id="search" placeholder="搜索文件名 / 标签 / 说明…">
     <div class="top-actions">
       <span class="save-state" id="sync-state"></span><span class="save-state" id="save-state"></span>
+      <button class="btn ghost small" id="btn-undo" disabled title="撤回上一步数据操作（Ctrl+Z，最多 20 步；真删除硬盘文件不可撤回）">↩️ 撤回</button>
       <button class="btn ghost small" id="btn-info" title="显示文件名等信息">ℹ️ 显示信息</button>
       <button class="btn ghost small" id="btn-multi" title="多选模式">☑️ 多选</button>
       <button class="btn ghost small" id="btn-rescan">↻ 重新扫描</button>
@@ -341,6 +342,7 @@ async function loadData(){
   const _ids=new Set(data.categories.map(c=>c.id));
   data.categories.forEach(c=>{if(!c.parentId||c.parentId===c.id||!_ids.has(c.parentId))c.parentId=null});
   normalizeCatOrders();
+  undoStack=[];deletedPaths.clear();updateUndoBtn();
 }
 let saveTimer=null;
 function saveData(immediate){
@@ -355,6 +357,80 @@ function saveData(immediate){
   };
   if(immediate)run();else saveTimer=setTimeout(run,600);
 }
+
+/* ---------- 撤回（最多 20 步，数据层快照） ---------- */
+const UNDO_MAX=20;
+let undoStack=[]; // {label,snap,restoreCovers:[{name,blob}],removeCovers:[name]}
+const deletedPaths=new Set(); // 本次会话真删除过的文件：撤回旧快照时不复活其分类记录
+function snapshotData(){
+  if(!data)return null;
+  const {password,...rest}=data; // 密码不入快照，撤回不影响密码
+  return JSON.parse(JSON.stringify(rest));
+}
+function updateUndoBtn(){
+  const btn=$("#btn-undo");if(!btn)return;
+  btn.disabled=!undoStack.length;
+  btn.textContent="↩️ 撤回"+(undoStack.length?" ("+undoStack.length+")":"");
+  btn.title=undoStack.length?"撤回："+undoStack[undoStack.length-1].label+"（Ctrl+Z，还可撤回 "+undoStack.length+" 步）":"没有可撤回的操作（真删除硬盘文件不可撤回）";
+}
+function pushUndo(label,extras,snap){
+  if(!data)return;
+  undoStack.push({label,snap:snap||snapshotData(),restoreCovers:(extras&&extras.restoreCovers)||[],removeCovers:(extras&&extras.removeCovers)||[]});
+  while(undoStack.length>UNDO_MAX)undoStack.shift();
+  updateUndoBtn();
+}
+/* 变更后与变更前快照比对，无实际变化不占撤回步数 */
+function pushUndoIfChanged(label,snap,extras){
+  if(!snap)return;
+  if(JSON.stringify(snapshotData())!==JSON.stringify(snap))pushUndo(label,extras,snap);
+}
+async function captureCover(name){
+  if(!name||!coversHandle)return null;
+  try{const fh=await coversHandle.getFileHandle(name);return{name,blob:await fh.getFile()}}catch(e){return null}
+}
+let undoing=false;
+async function undoLast(){
+  if(undoing||!undoStack.length)return;
+  undoing=true;
+  const entry=undoStack.pop();updateUndoBtn();
+  try{
+    closeModal();closeViewer();
+    for(const c of entry.restoreCovers){
+      try{const fh=await coversHandle.getFileHandle(c.name,{create:true});const w=await fh.createWritable();await w.write(c.blob);await w.close()}catch(e){}
+      coverCache.delete(c.name);
+    }
+    for(const name of entry.removeCovers){
+      try{await coversHandle.removeEntry(name)}catch(e){}
+      coverCache.delete(name);
+    }
+    const password=data?data.password:null;
+    data={...JSON.parse(JSON.stringify(entry.snap)),password};
+    data.categories??=[];data.mediaMeta??={};data.bookmarks??=[];
+    for(const p of deletedPaths)if(!files.has(p))delete data.mediaMeta[p];
+    /* 快照可能早于扫描重匹配：路径对不上的记录按 文件名+大小 找回新路径 */
+    for(const path of Object.keys(data.mediaMeta)){
+      if(files.has(path))continue;
+      const m=data.mediaMeta[path];if(!m.name||!m.size)continue;
+      for(const f of files.values()){
+        if(f.name===m.name&&f.size===m.size&&!data.mediaMeta[f.path]&&!deletedPaths.has(f.path)){
+          data.mediaMeta[f.path]=m;delete data.mediaMeta[path];break;
+        }
+      }
+    }
+    normalizeCatOrders();
+    if(view.kind==="cat"&&!data.categories.some(c=>c.id===view.cat))view.kind="all";
+    saveData();renderSidebar();applyFilter();
+    toast("已撤回："+entry.label+(undoStack.length?"（还可撤回 "+undoStack.length+" 步）":""),4000);
+  }finally{undoing=false;updateUndoBtn()}
+}
+$("#btn-undo").onclick=undoLast;
+document.addEventListener("keydown",e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||e.key.toLowerCase()!=="z")return;
+  if($("#app").classList.contains("hidden"))return;
+  if($("#modal-root").innerHTML.trim())return; // 弹窗编辑中不拦截
+  if(e.target.matches&&e.target.matches("input,textarea,select,[contenteditable]"))return; // 输入框内保留原生文本撤回
+  e.preventDefault();undoLast();
+});
 
 /* ---------- 索引缓存 + 扫描 ---------- */
 let scanning=false,scanGen=0;
@@ -515,10 +591,12 @@ function moveCategory(dragId,targetId,mode){
     if(mode==="into"){newParent=targetId;insertAt=catChildren(targetId).filter(c=>c.id!==dragId).length;collapsedCats.delete(targetId)}
     else{newParent=target.parentId||null;const sibs=catChildren(newParent).filter(c=>c.id!==dragId);insertAt=sibs.findIndex(c=>c.id===targetId)+(mode==="after"?1:0)}
   }
+  const _snap=snapshotData();
   drag.parentId=newParent;
   const sibs=catChildren(newParent).filter(c=>c.id!==dragId);sibs.splice(insertAt,0,drag);sibs.forEach((c,i)=>c.order=i);
   if(oldParent!==newParent)catChildren(oldParent).forEach((c,i)=>c.order=i);
   localStorage.setItem("pichhome_private_collapsed",JSON.stringify([...collapsedCats]));
+  pushUndoIfChanged("拖动分类「"+drag.name+"」",_snap);
   saveData();renderSidebar();applyFilter();
   toast(mode==="into"?"已移入分类「"+catName(targetId)+"」":!targetId?"已移到顶级":"顺序已调整");
 }
@@ -672,15 +750,16 @@ function renderSidebar(){
   });
   $$("#sidebar [data-cat-rename]").forEach(el=>el.onclick=()=>editCategory(el.dataset.catRename,null));
   $$("#sidebar [data-cat-del]").forEach(el=>el.onclick=()=>{
-    const cat=data.categories.find(x=>x.id===el.dataset.catDel);
-    const kids=catChildren(cat.id);
-    if(!confirm("删除分类「"+cat.name+"」？只删分类记录，不删任何文件。"+(kids.length?"\n它的 "+kids.length+" 个子分类将上移到上一级。":"")))return;
-    {const base=catChildren(cat.parentId).filter(x=>x.id!==cat.id).length;kids.forEach((k,i)=>{k.parentId=cat.parentId||null;k.order=base+i})}
-    data.categories=data.categories.filter(x=>x.id!==cat.id);
-    Object.values(data.mediaMeta).forEach(m=>m.cats=(m.cats||[]).filter(id=>id!==cat.id));
-    data.bookmarks.forEach(b=>b.cats=(b.cats||[]).filter(id=>id!==cat.id));
-    if(view.kind==="cat"&&view.cat===cat.id)view.kind="all";
-    saveData();renderSidebar();applyFilter();toast("分类已删除");
+    const cat=data.categories.find(x=>x.id===el.dataset.catDel);if(!cat)return;
+    const desc=catDescendants(cat.id);const subCount=desc.size-1;
+    if(!confirm("删除分类「"+cat.name+"」？"+(subCount?"\n将同时删除它的 "+subCount+" 个子分类，整棵一起删。":"")+"\n只删分类记录，不删任何文件；相关文件/网址将失去这些分类归属。\n可用顶栏「撤回」恢复（最多 20 步）。"))return;
+    pushUndo("删除分类「"+cat.name+"」"+(subCount?"及 "+subCount+" 个子分类":""));
+    data.categories=data.categories.filter(x=>!desc.has(x.id));
+    Object.values(data.mediaMeta).forEach(m=>m.cats=(m.cats||[]).filter(id=>!desc.has(id)));
+    data.bookmarks.forEach(b=>b.cats=(b.cats||[]).filter(id=>!desc.has(id)));
+    if(view.kind==="cat"&&desc.has(view.cat))view.kind="all";
+    normalizeCatOrders();
+    saveData();renderSidebar();applyFilter();toast("分类已删除（可撤回）");
   });
   const cst=$("#cats-sec-toggle");if(cst)cst.onclick=()=>{catsSectionOpen=!catsSectionOpen;localStorage.setItem("pichhome_private_cats_section",catsSectionOpen?"1":"0");renderSidebar()};
   $$("#sidebar [data-cat-name]").forEach(el=>el.ondblclick=e=>{
@@ -695,7 +774,7 @@ function renderSidebar(){
       const name=input.value.trim();
       if(save&&name&&name!==cat.name){
         if(data.categories.some(x=>x.id!==cat.id&&(x.parentId||null)===(cat.parentId||null)&&x.name===name)){toast("同层已有分类「"+name+"」，未改名");renderSidebar();return}
-        cat.name=name;saveData();renderSidebar();applyFilter();toast("分类已改名为「"+name+"」");
+        pushUndo("分类改名「"+cat.name+"」→「"+name+"」");cat.name=name;saveData();renderSidebar();applyFilter();toast("分类已改名为「"+name+"」");
       }else renderSidebar();
     };
     input.onclick=ev=>ev.stopPropagation();
@@ -733,8 +812,9 @@ function renderSidebar(){
     catsTitle.ondrop=e=>{e.preventDefault();const id=dragCatId;dragCatId=null;clearDropMarks();if(id)moveCategory(id,null,"top")};
   }
   const cs=$("#btn-clean-stale");if(cs)cs.onclick=()=>{
+    pushUndo("清理失效记录");
     Object.keys(data.mediaMeta).filter(p=>!files.has(p)).forEach(p=>delete data.mediaMeta[p]);
-    saveData();renderSidebar();toast("失效记录已清理");
+    saveData();renderSidebar();toast("失效记录已清理（可撤回）");
   };
 }
 
@@ -820,18 +900,20 @@ function bindCards(){
       if(f&&f.type==="video"&&PLAYABLE.includes(f.ext)&&!document.body.classList.contains("multi"))schedulePreview(el)});
     el.addEventListener("mouseleave",()=>{clearTimeout(previewTimer);if(previewEl===el)stopPreview()});
   }});
-  $$("#grid [data-fav]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>{const m=meta(el.dataset.fav);m.fav=!m.fav;saveData();el.textContent=m.fav?"⭐":"☆";renderSidebar()}}});
+  $$("#grid [data-fav]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>{const m=meta(el.dataset.fav);pushUndo(m.fav?"取消收藏文件":"收藏文件");m.fav=!m.fav;saveData();el.textContent=m.fav?"⭐":"☆";renderSidebar()}}});
   $$("#grid [data-sel]").forEach(el=>{if(!el._bound){el._bound=1;el.onchange=()=>{el.checked?selected.add(el.dataset.sel):selected.delete(el.dataset.sel);el.closest(".card").classList.toggle("sel",el.checked);updateBatchBar()}}});
   $$("#grid [data-edit]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>editMeta([el.dataset.edit])}});
   $$("#grid [data-del]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>deleteFiles([el.dataset.del])}});
   $$("#grid .thumb[data-open]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=e=>{if(e.target.closest("button"))return;window.open(el.dataset.open,"_blank","noopener")}}});
-  $$("#grid [data-bmfav]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>{const b=data.bookmarks.find(x=>x.id===el.dataset.bmfav);b.fav=!b.fav;saveData();el.textContent=b.fav?"⭐":"☆";renderSidebar()}}});
+  $$("#grid [data-bmfav]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>{const b=data.bookmarks.find(x=>x.id===el.dataset.bmfav);pushUndo(b.fav?"取消收藏网址":"收藏网址");b.fav=!b.fav;saveData();el.textContent=b.fav?"⭐":"☆";renderSidebar()}}});
   $$("#grid [data-bmedit]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>editBookmark(el.dataset.bmedit)}});
   $$("#grid [data-bmdel]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=async()=>{
-    const b=data.bookmarks.find(x=>x.id===el.dataset.bmdel);
-    if(!confirm("删除网址收藏「"+(b.title||b.url)+"」？"))return;
+    const b=data.bookmarks.find(x=>x.id===el.dataset.bmdel);if(!b)return;
+    if(!confirm("删除网址收藏「"+(b.title||b.url)+"」？\n可用顶栏「撤回」恢复（最多 20 步）。"))return;
+    const coverBak=await captureCover(b.cover);
+    pushUndo("删除网址收藏「"+(b.title||b.url)+"」",{restoreCovers:coverBak?[coverBak]:[]});
     if(b.cover)try{await coversHandle.removeEntry(b.cover)}catch(e){}
-    data.bookmarks=data.bookmarks.filter(x=>x.id!==b.id);saveData();renderSidebar();applyFilter();
+    data.bookmarks=data.bookmarks.filter(x=>x.id!==b.id);saveData();renderSidebar();applyFilter();toast("网址收藏已删除（可撤回）");
   }}});
 }
 async function loadCover(el){
@@ -1002,7 +1084,7 @@ function closeViewer(){
 $("#v-close").onclick=closeViewer;
 $("#v-prev").onclick=()=>{if(viewerIdx>0)openViewer(viewerIdx-1)};
 $("#v-next").onclick=()=>{if(viewerIdx<filtered.length-1)openViewer(viewerIdx+1)};
-$("#v-fav").onclick=()=>{const f=filtered[viewerIdx];const m=meta(f.path);m.fav=!m.fav;saveData();$("#v-fav").textContent=m.fav?"⭐ 已收藏":"☆ 收藏";renderSidebar();refreshCard(f.path)};
+$("#v-fav").onclick=()=>{const f=filtered[viewerIdx];const m=meta(f.path);pushUndo(m.fav?"取消收藏文件":"收藏文件");m.fav=!m.fav;saveData();$("#v-fav").textContent=m.fav?"⭐ 已收藏":"☆ 收藏";renderSidebar();refreshCard(f.path)};
 $("#v-edit").onclick=()=>editMeta([filtered[viewerIdx].path],true);
 $("#v-del").onclick=async()=>{const f=filtered[viewerIdx];if(await deleteFiles([f.path],true)){closeViewer();applyFilter()}};
 document.addEventListener("keydown",e=>{
@@ -1056,9 +1138,11 @@ function editCategory(id,presetParent){
   $("#cat-ok").onclick=()=>{
     const name=$("#cat-name").value.trim();if(!name){toast("分类名称不能为空");return}
     const parentId=$("#cat-parent").value||null;
+    const _snap=snapshotData();
     if(cat){const moved=(cat.parentId||null)!==parentId;cat.name=name;cat.parentId=parentId;if(moved){cat.order=catChildren(parentId).filter(c=>c.id!==cat.id).length;normalizeCatOrders()}collapsedCats.delete(parentId)}
     else{data.categories.push({id:"c"+Date.now().toString(36),name,parentId,order:catChildren(parentId).length});if(parentId)collapsedCats.delete(parentId)}
     localStorage.setItem("pichhome_private_collapsed",JSON.stringify([...collapsedCats]));
+    pushUndoIfChanged(cat?"编辑分类「"+name+"」":"新建分类「"+name+"」",_snap);
     saveData();closeModal();renderSidebar();applyFilter();toast(cat?"分类已保存":"分类已创建");
   };
   setTimeout(()=>$("#cat-name").focus(),50);
@@ -1085,6 +1169,7 @@ function importFolderToCategory(folder){
     const name=$("#imp-name").value.trim();if(!name){toast("分类名称不能为空");return}
     const parentId=$("#imp-parent").value||null;
     const includeSub=$("#imp-sub").checked;
+    const _snap=snapshotData();
     let created=0;
     const ensureCat=(catName,pid)=>{
       const exist=data.categories.find(c=>c.name===catName&&(c.parentId||null)===(pid||null));
@@ -1117,6 +1202,7 @@ function importFolderToCategory(folder){
     // 展开到该分类，方便直接看
     catAncestors(rootCatId).forEach(id=>collapsedCats.delete(id));
     localStorage.setItem("pichhome_private_collapsed",JSON.stringify([...collapsedCats]));
+    pushUndoIfChanged("导入文件夹到分类「"+name+"」",_snap);
     saveData();closeModal();
     view.tab="media";view.kind="cat";view.cat=rootCatId;view.tag=null;
     $("#tab-media").classList.add("on");$("#tab-bookmarks").classList.remove("on");
@@ -1152,6 +1238,7 @@ function bindCatPicker(){
     let cat=data.categories.find(c=>c.name===name&&(c.parentId||null)===parentId);
     const existed=!!cat;
     if(!cat){
+      pushUndo("新建分类「"+name+"」");
       cat={id:"c"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name,parentId,order:catChildren(parentId).length};
       data.categories.push(cat);
       catAncestors(cat.id).forEach(id=>collapsedCats.delete(id));
@@ -1182,11 +1269,13 @@ function editMeta(paths,fromViewer){
   $("#m-ok").onclick=()=>{
     const cats=$$(".cat-check").filter(x=>x.checked).map(x=>x.value);
     const tags=$("#m-tags").value.split(/[\s,，]+/).filter(Boolean);
+    const _snap=snapshotData();
     for(const p of paths){
       const m=meta(p);const f=files.get(p);if(f){m.name=f.name;m.size=f.size}
       if(single){m.cats=cats;m.tags=tags;m.fav=$("#m-fav").checked}
       else{m.cats=[...new Set([...(m.cats||[]),...cats])];m.tags=[...new Set([...(m.tags||[]),...tags])];if($("#m-fav").checked)m.fav=true}
     }
+    pushUndoIfChanged(single?"修改文件分类/标签":"批量分类/标签（"+paths.length+" 个文件）",_snap);
     saveData();closeModal();renderSidebar();
     if(fromViewer&&viewerIdx>=0)$("#v-fav").textContent=peekMeta(filtered[viewerIdx].path).fav?"⭐ 已收藏":"☆ 收藏";
     paths.forEach(refreshCard);toast("已保存分类/标签");
@@ -1196,16 +1285,16 @@ function editMeta(paths,fromViewer){
 /* ---------- 删除（真删除） ---------- */
 async function deleteFiles(paths,skipRefresh){
   const names=paths.map(p=>files.get(p)?.name||p);
-  if(!confirm("确定要从硬盘上真删除这 "+paths.length+" 个文件吗？\n\n"+names.slice(0,8).join("\n")+(names.length>8?"\n…等共 "+names.length+" 个":"")+"\n\n删除后不进回收站，不可恢复！"))return false;
+  if(!confirm("确定要从硬盘上真删除这 "+paths.length+" 个文件吗？\n\n"+names.slice(0,8).join("\n")+(names.length>8?"\n…等共 "+names.length+" 个":"")+"\n\n删除后不进回收站，不可恢复！\n此操作不在撤回范围内，撤回功能无法恢复已删除的硬盘文件。"))return false;
   let ok=0,fail=0;
   for(const p of paths){
     const f=files.get(p);if(!f)continue;
-    try{const parent=f.parent||await resolveDir(f.dir);await parent.removeEntry(f.name);files.delete(p);delete data.mediaMeta[p];ok++}
+    try{const parent=f.parent||await resolveDir(f.dir);await parent.removeEntry(f.name);files.delete(p);delete data.mediaMeta[p];deletedPaths.add(p);ok++}
     catch(e){fail++;toast("删除失败 "+f.name+"："+e.message,6000)}
   }
   saveData();saveIndex();renderSidebar();
   if(!skipRefresh)applyFilter();
-  toast("已删除 "+ok+" 个文件"+(fail?"，失败 "+fail+" 个":""));
+  toast("已删除 "+ok+" 个文件（不可撤回）"+(fail?"，失败 "+fail+" 个":""));
   return ok>0;
 }
 
@@ -1346,7 +1435,7 @@ $("#file-picker").onchange=async e=>{
       const fh=await destHandle.getFileHandle(file.name,{create:true});
       const w=await fh.createWritable();await w.write(file);await w.close();
       const path=destDir?destDir+"/"+file.name:file.name;
-      files.set(path,{path,name:file.name,dir:destDir,ext,type,size:file.size,mtime:file.lastModified,handle:fh,parent:destHandle});
+      deletedPaths.delete(path);files.set(path,{path,name:file.name,dir:destDir,ext,type,size:file.size,mtime:file.lastModified,handle:fh,parent:destHandle});
       if(view.kind==="cat"){const m=meta(path);m.cats=[...new Set([...(m.cats||[]),view.cat])];m.name=file.name;m.size=file.size}
       ok++;
     }catch(err){skip++;toast("导入失败 "+file.name+"："+err.message,6000)}
@@ -1411,21 +1500,27 @@ function editBookmark(id){
     if(!url){$("#bm-err").textContent="网址不能为空";return}
     if(!/^https?:\/\//i.test(url))url="https://"+url;
     const rec=id?b:{id:"b"+Date.now().toString(36),created:Date.now(),cover:""};
-    rec.url=url;rec.title=$("#bm-title").value.trim();rec.note=$("#bm-note").value.trim();
-    rec.cats=$$(".cat-check").filter(x=>x.checked).map(x=>x.value);
-    rec.tags=$("#bm-tags").value.split(/[\s,，]+/).filter(Boolean);
-    rec.fav=$("#bm-fav").checked;
+    const vals={url,title:$("#bm-title").value.trim(),note:$("#bm-note").value.trim(),
+      cats:$$(".cat-check").filter(x=>x.checked).map(x=>x.value),
+      tags:$("#bm-tags").value.split(/[\s,，]+/).filter(Boolean),fav:$("#bm-fav").checked};
+    let newCover="",oldCoverBak=null;
     if(pendingCoverFile){
       try{
         const ext=((pendingCoverFile.name&&pendingCoverFile.name.includes("."))?pendingCoverFile.name.split(".").pop():((pendingCoverFile.type||"image/jpeg").split("/")[1]||"jpg")).toLowerCase().replace("jpeg","jpg");
-        const name=rec.id+"-"+Date.now().toString(36)+"."+ext;
-        const fh=await coversHandle.getFileHandle(name,{create:true});
+        newCover=rec.id+"-"+Date.now().toString(36)+"."+ext;
+        const fh=await coversHandle.getFileHandle(newCover,{create:true});
         const w=await fh.createWritable();await w.write(pendingCoverFile);await w.close();
+        oldCoverBak=await captureCover(rec.cover); // 旧封面备份，撤回时恢复
         if(rec.cover)try{await coversHandle.removeEntry(rec.cover)}catch(e){}
-        rec.cover=name;coverCache.delete(name);
+        coverCache.delete(newCover);
       }catch(e){$("#bm-err").textContent="封面图保存失败："+e.message;return}
     }
+    const _snap=snapshotData();
+    Object.assign(rec,vals);
+    if(newCover)rec.cover=newCover;
     if(!id)data.bookmarks.unshift(rec);
+    pushUndoIfChanged(id?"编辑网址收藏「"+(rec.title||rec.url)+"」":"新增网址收藏「"+(rec.title||rec.url)+"」",_snap,
+      {restoreCovers:oldCoverBak?[oldCoverBak]:[],removeCovers:newCover?[newCover]:[]});
     saveData();closeModal();renderSidebar();applyFilter();toast("网址收藏已保存");
   };
 }
@@ -1452,7 +1547,7 @@ $$("#type-filter button").forEach(b=>b.onclick=()=>{view.type=b.dataset.type;ren
 $("#btn-rescan").onclick=()=>scan();
 $("#btn-menu").onclick=()=>$("#sidebar").classList.toggle("open");
 $("#btn-lock").onclick=()=>{
-  scanGen++;scanning=false;setSync("");closeViewer();closeModal();selected.clear();files=new Map();dirHandles=new Map();filtered=[];
+  scanGen++;scanning=false;setSync("");closeViewer();closeModal();selected.clear();undoStack=[];deletedPaths.clear();updateUndoBtn();files=new Map();dirHandles=new Map();filtered=[];
   $("#grid").innerHTML="";mCols=[];mHeights=[];rendered=0;$("#app").classList.add("hidden");$("#gate").classList.remove("hidden");
   $("#gate-step-folder").classList.add("hidden");$("#gate-step-pass").classList.remove("hidden");
   $("#pass1").value="";$("#pass2").classList.add("hidden");
