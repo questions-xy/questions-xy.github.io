@@ -81,6 +81,11 @@ h1,h2,h3{font-family:"ZCOOL KuaiLe",sans-serif;font-weight:400;margin:0}
 .toolbar .crumb{font-family:"ZCOOL KuaiLe",sans-serif;font-size:1.25rem}
 .toolbar .total{color:var(--ink-faint);font-size:.88rem}
 .toolbar select{border:1px solid var(--line);border-radius:999px;padding:7px 12px;background:#fff}
+.type-filter{display:flex;gap:4px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px}
+.type-filter button{border:0;background:transparent;border-radius:999px;padding:6px 14px;font-weight:700;color:var(--ink-soft);font-size:.9rem;white-space:nowrap}
+.type-filter button:hover{color:var(--pink-deep)}
+.type-filter button.on{background:var(--pink);color:#fff;box-shadow:0 4px 12px rgba(229,107,159,.3)}
+.type-filter button .n{font-size:.78rem;opacity:.85;margin-left:2px}
 .grid{display:flex;gap:10px;align-items:flex-start}
 .mcol{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:10px}
 .card{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--shadow-card);position:relative;transition:.15s}
@@ -237,6 +242,11 @@ body.drag-selecting .card{cursor:crosshair}
       <div class="toolbar">
         <span class="crumb" id="crumb">全部</span>
         <span class="total" id="total"></span><span class="multi-hint hidden" id="multi-hint">拖拽框选 · 按住 Ctrl 拖拽取消框内选择</span>
+        <div class="type-filter" id="type-filter" title="在当前文件夹/分类范围内按类型筛选">
+          <button data-type="all" class="on">全部<span class="n"></span></button>
+          <button data-type="image">🖼️ 图片<span class="n"></span></button>
+          <button data-type="video">🎬 视频<span class="n"></span></button>
+        </div>
         <span style="flex:1"></span>
         <label style="font-size:.86rem;color:var(--ink-soft)">排序
           <select id="sort"><option value="mtime">修改时间</option><option value="name">文件名</option><option value="size">大小</option></select>
@@ -297,8 +307,8 @@ let rootHandle=null,dataDirHandle=null,coversHandle=null;
 let data=null; // {version,password,categories,mediaMeta,bookmarks}
 let files=new Map(); // path -> {path,name,dir,ext,type,size,mtime,handle,parent}
 let dirHandles=new Map(); // dir path -> handle
-let view={tab:"media",kind:"all",folder:null,cat:null,tag:null}; // kind: all/image/video/fav/uncat/folder/cat/tag
-let filtered=[],rendered=0,selected=new Set(),viewerIdx=-1,coverCache=new Map();
+let view={tab:"media",kind:"all",type:"all",folder:null,cat:null,tag:null}; // kind: all/fav/uncat/folder/cat/tag；type: all/image/video（与当前范围叠加）
+let filtered=[],rendered=0,selected=new Set(),viewerIdx=-1,coverCache=new Map(),scopedCount=0;
 const meta=path=>data.mediaMeta[path]||(data.mediaMeta[path]={cats:[],tags:[],fav:false});
 const peekMeta=path=>data.mediaMeta[path]||{cats:[],tags:[],fav:false};
 
@@ -501,10 +511,8 @@ function applyFilter(){
       return true;
     }).sort((a,b)=>b.created-a.created);
   }else{
-    filtered=[...files.values()].filter(f=>{
+    const scoped=[...files.values()].filter(f=>{
       const m=peekMeta(f.path);
-      if(view.kind==="image"&&f.type!=="image")return false;
-      if(view.kind==="video"&&f.type!=="video")return false;
       if(view.kind==="fav"&&!m.fav)return false;
       if(view.kind==="uncat"&&(m.cats||[]).length)return false;
       if(view.kind==="folder"&&!(f.dir===view.folder||f.dir.startsWith(view.folder+"/")))return false;
@@ -513,11 +521,16 @@ function applyFilter(){
       if(q&&!(f.name+" "+f.path+" "+(m.tags||[]).join(" ")).toLowerCase().includes(q))return false;
       return true;
     });
+    scopedCount=scoped.length;
+    const tc={all:scoped.length,image:0,video:0};scoped.forEach(f=>tc[f.type]++);
+    $$("#type-filter button").forEach(b=>{b.classList.toggle("on",view.type===b.dataset.type);b.querySelector(".n").textContent=tc[b.dataset.type]});
+    filtered=view.type==="all"?scoped:scoped.filter(f=>f.type===view.type);
     const s=$("#sort").value;
     filtered.sort((a,b)=>s==="name"?a.name.localeCompare(b.name,"zh"):s==="size"?b.size-a.size:b.mtime-a.mtime);
   }
   $("#total").textContent="共 "+filtered.length+(view.tab==="bookmarks"?" 个网址":" 个文件");
   $("#crumb").textContent=crumbText();
+  $("#type-filter").classList.toggle("hidden",view.tab!=="media");
   $("#btn-add-bookmark").classList.toggle("hidden",view.tab!=="bookmarks");
   $("#btn-import").classList.toggle("hidden",view.tab!=="media");
   $("#btn-rescan").classList.toggle("hidden",view.tab!=="media");
@@ -528,13 +541,14 @@ function applyFilter(){
     empty.classList.remove("hidden");
     empty.innerHTML=view.tab==="bookmarks"
       ?'<div class="big">🔖</div>还没有网址收藏<br>点右上角「＋ 新增网址」，填网址、说明，上传一张封面图'
-      :'<div class="big">🖼️</div>这里还没有媒体文件<br>往硬盘文件夹里拷入图片/视频后点「↻ 重新扫描」，或点「＋ 导入文件」';
+      :(scopedCount&&view.type!=="all"?'<div class="big">'+(view.type==="video"?"🎬":"🖼️")+'</div>当前范围内没有'+(view.type==="video"?"视频":"图片")+'<br>点上方「全部」查看这个范围内的所有文件':'<div class="big">🖼️</div>这里还没有媒体文件<br>往硬盘文件夹里拷入图片/视频后点「↻ 重新扫描」，或点「＋ 导入文件」');
   }else empty.classList.add("hidden");
 }
 function crumbText(){
   if(view.tab==="bookmarks")return view.kind==="cat"?"网址 · "+catPath(view.cat):view.kind==="tag"?"网址 · #"+view.tag:view.kind==="fav"?"网址 · 收藏":"网址收藏";
-  return {all:"全部媒体",image:"图片",video:"视频",fav:"我的收藏",uncat:"未分类"}[view.kind]
+  const base={all:"全部媒体",fav:"我的收藏",uncat:"未分类"}[view.kind]
     ||(view.kind==="folder"?"📁 "+(view.folder||"根目录"):view.kind==="cat"?"🏷️ "+catPath(view.cat):"# "+view.tag);
+  return view.type==="all"?base:base+" · "+(view.type==="image"?"🖼️ 图片":"🎬 视频");
 }
 
 /* ---------- 左侧栏 ---------- */
@@ -557,7 +571,7 @@ function counts(){
   return c;
 }
 function sideItem(kind,label,cnt,extra=""){
-  const on=(view.kind===kind&&extra==="")||(kind==="folder"&&view.kind==="folder"&&view.folder===extra)||(kind==="cat"&&view.kind==="cat"&&view.cat===extra);
+  const on=(["all","image","video"].includes(kind)?(view.tab!=="media"?view.kind===kind:(view.kind==="all"&&view.type===kind)):(view.kind===kind&&extra===""))||(kind==="folder"&&view.kind==="folder"&&view.folder===extra)||(kind==="cat"&&view.kind==="cat"&&view.cat===extra);
   return `<button class="side-item ${on?"on":""}" data-kind="${kind}" data-extra="${esc(extra)}"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${label}</span><span class="cnt">${cnt}</span></button>`;
 }
 function renderSidebar(){
@@ -604,7 +618,9 @@ function renderSidebar(){
   $("#sidebar").innerHTML=h;
   $$("#sidebar .side-item").forEach(el=>el.onclick=e=>{
     if(e.target.dataset.catRename||e.target.dataset.catDel||e.target.dataset.catAdd||e.target.dataset.catToggle||e.target.dataset.folderToggle!==undefined||e.target.dataset.folderImport!==undefined)return;
-    view.kind=el.dataset.kind;view.folder=el.dataset.extra;view.cat=el.dataset.extra;view.tag=null;
+    if(["all","image","video"].includes(el.dataset.kind)){view.kind="all";view.type=el.dataset.kind}
+    else view.kind=el.dataset.kind;
+    view.folder=el.dataset.extra;view.cat=el.dataset.extra;view.tag=null;
     $("#sidebar").classList.remove("open");renderSidebar();applyFilter();
   });
   $$("#sidebar [data-tag]").forEach(el=>el.onclick=()=>{view.kind="tag";view.tag=el.dataset.tag;$("#sidebar").classList.remove("open");renderSidebar();applyFilter()});
@@ -1321,6 +1337,7 @@ $("#tab-media").onclick=()=>switchTab("media");
 $("#tab-bookmarks").onclick=()=>switchTab("bookmarks");
 let searchTimer;$("#search").oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(applyFilter,250)};
 $("#sort").onchange=applyFilter;
+$$("#type-filter button").forEach(b=>b.onclick=()=>{view.type=b.dataset.type;renderSidebar();applyFilter()});
 $("#btn-rescan").onclick=()=>scan();
 $("#btn-menu").onclick=()=>$("#sidebar").classList.toggle("open");
 $("#btn-lock").onclick=()=>{
