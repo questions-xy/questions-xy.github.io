@@ -191,6 +191,24 @@ body.drag-selecting .card{cursor:crosshair}
 .iwrap.dragging img{cursor:grabbing}
 .iwrap.animate img{transition:transform .18s ease}
 @media(max-width:820px){.iwrap img{max-width:calc(100vw - 110px)}}
+/* 切换过渡：双层交叉淡入，手动切换带方向位移，幻灯片轻微缩放 */
+#v-content{position:relative;flex:1;align-self:stretch;width:100%;height:100%;min-width:0;min-height:0}
+.v-layer{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.v-layer.leaving{pointer-events:none;z-index:0}
+.v-layer.entering{z-index:1}
+@keyframes vInNext{from{opacity:0;transform:translateX(38px) scale(.992)}to{opacity:1;transform:none}}
+@keyframes vInPrev{from{opacity:0;transform:translateX(-38px) scale(.992)}to{opacity:1;transform:none}}
+@keyframes vInFade{from{opacity:0;transform:scale(1.018)}to{opacity:1;transform:none}}
+@keyframes vOutNext{from{opacity:1;transform:none}to{opacity:0;transform:translateX(-26px) scale(.994)}}
+@keyframes vOutPrev{from{opacity:1;transform:none}to{opacity:0;transform:translateX(26px) scale(.994)}}
+@keyframes vOutFade{from{opacity:1;transform:none}to{opacity:0;transform:scale(.992)}}
+.v-layer.in-next{animation:vInNext .35s cubic-bezier(.22,.61,.36,1) both}
+.v-layer.in-prev{animation:vInPrev .35s cubic-bezier(.22,.61,.36,1) both}
+.v-layer.in-fade{animation:vInFade .35s ease both}
+.v-layer.out-next{animation:vOutNext .35s cubic-bezier(.22,.61,.36,1) both}
+.v-layer.out-prev{animation:vOutPrev .35s cubic-bezier(.22,.61,.36,1) both}
+.v-layer.out-fade{animation:vOutFade .35s ease both}
+@media(prefers-reduced-motion:reduce){.v-layer{animation:none!important}}
 .nav-btn{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:1.4rem;z-index:2}
 .nav-btn:hover{background:rgba(255,255,255,.3)}
 #v-prev{left:14px}#v-next{right:14px}
@@ -409,7 +427,7 @@ body.multi .mark-badge{left:40px}
   </div>
   <div class="viewer-stage" id="v-stage">
     <button class="nav-btn" id="v-prev">‹</button>
-    <div id="v-content" style="display:contents"></div>
+    <div id="v-content"></div>
     <button class="nav-btn" id="v-next">›</button>
   </div>
   <div class="viewer-marks hidden" id="v-marks"></div>
@@ -1735,7 +1753,7 @@ function stopSlideshow(){const wasOn=slideOn;slideOn=false;slidePaused=false;cle
 function slideNext(){
   if(!slideOn||slidePaused)return;
   if(!filtered.length){stopSlideshow();return}
-  openViewer(viewerIdx<filtered.length-1?viewerIdx+1:0); /* 播到尾自动循环 */
+  openViewer(viewerIdx<filtered.length-1?viewerIdx+1:0,1); /* 播到尾自动循环 */
 }
 function scheduleSlide(gen){
   clearTimeout(slideTimer);slideTimer=null;
@@ -1778,7 +1796,57 @@ function saveViewerProgress(){
       else if(m.vt>3)th.insertAdjacentHTML("beforeend",`<div class="watch-progress"><i style="width:${Math.min(100,Math.round(m.vt/Math.max(1,m.vdur||m.vt)*100))}%"></i></div>`);
     }}
 }
-async function openViewer(idx){
+
+/* 下一张图片预加载（解码好再切，避免黑闪）；只留一份，导航变了就作废 */
+let viewerPreload=null,viewerPreloadGen=0;
+const viewerReducedMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+function clearViewerPreload(){viewerPreloadGen++;if(viewerPreload){URL.revokeObjectURL(viewerPreload.url);viewerPreload=null}}
+function preloadNextImage(idx){
+  const ni=idx+1<filtered.length?idx+1:(slideOn&&filtered.length>1?0:-1);
+  const nf=ni>=0?filtered[ni]:null;
+  if(!nf||nf.type!=="image"){if(viewerPreload&&(!nf||viewerPreload.path!==nf.path))clearViewerPreload();return}
+  if(viewerPreload&&viewerPreload.path===nf.path)return;
+  clearViewerPreload();
+  const gen=viewerPreloadGen,path=nf.path;
+  (async()=>{
+    try{
+      const file=await (await resolveFileHandle(nf)).getFile();
+      const url=URL.createObjectURL(file);
+      if(gen!==viewerPreloadGen){URL.revokeObjectURL(url);return}
+      const img=new Image();img.src=url;
+      try{await img.decode()}catch(e){}
+      if(gen!==viewerPreloadGen){URL.revokeObjectURL(url);return}
+      viewerPreload={path,url};
+    }catch(e){/* 预加载失败不影响正常打开 */}
+  })();
+}
+function removeViewerLayer(layer){
+  if(!layer)return;
+  clearTimeout(layer._rmTimer);
+  const v=layer.querySelector("video");if(v){v.pause();v.removeAttribute("src");try{v.load()}catch(e){}}
+  if(layer._url)URL.revokeObjectURL(layer._url);
+  layer.remove();
+}
+/* 新层淡入、旧层淡出；快速连按时旧的 leaving 层立即清掉，最多留两层不堆积 */
+function swapViewerLayer(html,dir,url){
+  const box=$("#v-content");
+  box.querySelectorAll(".v-layer.leaving").forEach(removeViewerLayer);
+  const old=box.querySelector(".v-layer:not(.leaving)");
+  const layer=document.createElement("div");
+  layer.className="v-layer entering";layer.innerHTML=html;layer._url=url||null;
+  box.appendChild(layer);
+  const kind=dir>0?"next":dir<0?"prev":"fade";
+  if(old){
+    old.classList.remove("entering","in-next","in-prev","in-fade");
+    old.classList.add("leaving","out-"+kind);
+    const vid=old.querySelector("video");if(vid)vid.pause();
+    if(viewerReducedMotion())removeViewerLayer(old);
+    else old._rmTimer=setTimeout(()=>removeViewerLayer(old),380);
+  }
+  if(!viewerReducedMotion())layer.classList.add("in-"+kind);
+  return layer;
+}
+async function openViewer(idx,dir=0){
   saveViewerProgress();
   clearTimeout(slideTimer);slideTimer=null;
   cancelArrowHold(false);
@@ -1786,55 +1854,69 @@ async function openViewer(idx){
   viewerIdx=idx;const f=filtered[idx];if(!f)return;
   {const m=meta(f.path);m.lastViewed=Date.now();m.viewCount=(m.viewCount||0)+1;saveData()}
   const gen=++viewerGen;
-  if(viewerUrl){URL.revokeObjectURL(viewerUrl);viewerUrl=null}
+  const wasOpen=!$("#viewer").classList.contains("hidden")&&!!$("#v-content .v-layer:not(.leaving)");
+  if(!wasOpen)dir=0;
+  viewerUrl=null; /* 旧层 URL 由其 layer 持有，淡出后释放 */
   viewerVideoEl=null;
   $("#viewer").classList.remove("hidden");
   $("#v-name").textContent=f.name;
   $("#v-path").textContent=f.path+" · "+fmtSize(f.size);
   $("#v-fav").textContent=peekMeta(f.path).fav?"⭐ 已收藏":"☆ 收藏";
   updateViewerVideoTools();
-  const box=$("#v-content");box.innerHTML='<div class="noplay">加载中…</div>';
+  const box=$("#v-content");
+  if(!wasOpen)box.innerHTML='<div class="v-layer"><div class="noplay">加载中…</div></div>';
+  /* 有旧层时不清空：新内容就绪前旧图继续显示，交叉淡入不黑闪 */
   try{
-    const file=await (await resolveFileHandle(f)).getFile();const url=URL.createObjectURL(file);
-    if(gen!==viewerGen){URL.revokeObjectURL(url);return}
+    let file=null,url=null;
+    if(f.type==="image"&&viewerPreload&&viewerPreload.path===f.path){
+      url=viewerPreload.url;viewerPreload=null;viewerPreloadGen++; /* 预加载命中，直接用已解码的图 */
+    }else{
+      file=await (await resolveFileHandle(f)).getFile();url=URL.createObjectURL(file);
+      if(gen!==viewerGen){URL.revokeObjectURL(url);return}
+    }
     viewerUrl=url;
     if(f.type==="image"){
-      box.innerHTML=`<div class="iwrap" title="滚轮缩放，放大后拖拽平移，双击复位"><img src="${url}" alt="${esc(f.name)}"><div class="v-hint" id="v-hint"></div></div>`;
-      bindImageZoom(box.querySelector(".iwrap"),box.querySelector("img"));
+      /* 等解码完成再换层（预加载命中时几乎瞬间）；超时兜底不拖住切换 */
+      const probe=new Image();probe.src=url;
+      await Promise.race([probe.decode().catch(()=>{}),new Promise(r=>setTimeout(r,800))]);
+      if(gen!==viewerGen){URL.revokeObjectURL(url);return}
+      const layer=swapViewerLayer(`<div class="iwrap" title="滚轮缩放，放大后拖拽平移，双击复位"><img src="${url}" alt="${esc(f.name)}"><div class="v-hint" id="v-hint"></div></div>`,dir,url);
+      bindImageZoom(layer.querySelector(".iwrap"),layer.querySelector("img"));
     }
     else if(PLAYABLE.includes(f.ext)){
-      box.innerHTML=`<div class="vwrap"><video src="${url}" controls autoplay playsinline></video><div class="v-gesture" title="点左/右快退/快进15秒，长按2倍速"></div><div class="v-hint" id="v-hint"></div><div class="codec-card hidden"><div class="codec-box"><div class="codec-icon">🎬</div><h3>只有声音，没有画面</h3><p>这个视频的编码是 <b class="codec-name">检测中…</b>，当前浏览器不支持解码它的画面，所以只能听到声音。文件本身没坏，本地播放器能正常打开。</p><p>建议用 <b>Edge</b> 打开秘密空间再试（Windows 上 Edge 对 HEVC / H.265 支持更好），或用本地播放器播放这个文件。</p><div class="codec-path">${esc(f.path)}</div><button type="button" class="codec-copy">复制文件路径</button></div></div></div>`;
-      viewerVideoEl=box.querySelector("video");
+      const layer=swapViewerLayer(`<div class="vwrap"><video src="${url}" controls autoplay playsinline></video><div class="v-gesture" title="点左/右快退/快进15秒，长按2倍速"></div><div class="v-hint" id="v-hint"></div><div class="codec-card hidden"><div class="codec-box"><div class="codec-icon">🎬</div><h3>只有声音，没有画面</h3><p>这个视频的编码是 <b class="codec-name">检测中…</b>，当前浏览器不支持解码它的画面，所以只能听到声音。文件本身没坏，本地播放器能正常打开。</p><p>建议用 <b>Edge</b> 打开秘密空间再试（Windows 上 Edge 对 HEVC / H.265 支持更好），或用本地播放器播放这个文件。</p><div class="codec-path">${esc(f.path)}</div><button type="button" class="codec-copy">复制文件路径</button></div></div></div>`,dir,url);
+      viewerVideoEl=layer.querySelector("video");
       {const v=viewerVideoEl,pm=peekMeta(f.path);let lastSave=0;
        v.addEventListener("loadedmetadata",()=>{
          if(gen!==viewerGen||viewerVideoEl!==v)return;
          const dur=isFinite(v.duration)?v.duration:0;
          if(!slideOn&&pm.vt>5&&dur&&dur-pm.vt>10){v.currentTime=pm.vt;showViewerHint("已续播 "+fmtDur(pm.vt),null,false)}
        });
-       v.addEventListener("timeupdate",()=>{const now=Date.now();if(now-lastSave>10000){lastSave=now;saveViewerProgress()}});
-       v.addEventListener("pause",()=>saveViewerProgress());
-       v.addEventListener("ended",()=>saveViewerProgress());}
-      bindViewerGestures(box.querySelector(".vwrap"),viewerVideoEl);
-      bindVideoCodecCheck(box.querySelector(".vwrap"),viewerVideoEl,f,file,gen);
+       v.addEventListener("timeupdate",()=>{if(gen!==viewerGen)return;const now=Date.now();if(now-lastSave>10000){lastSave=now;saveViewerProgress()}});
+       v.addEventListener("pause",()=>{if(gen===viewerGen)saveViewerProgress()});
+       v.addEventListener("ended",()=>{if(gen===viewerGen)saveViewerProgress()});}
+      bindViewerGestures(layer.querySelector(".vwrap"),viewerVideoEl);
+      bindVideoCodecCheck(layer.querySelector(".vwrap"),viewerVideoEl,f,file,gen);
       updateViewerVideoTools();
     }
-    else box.innerHTML=`<div class="noplay">🎬<br>这个格式（.${f.ext}）浏览器播不了<br>请在资源管理器里用本地播放器打开：<br>${esc(f.path)}</div>`;
-  }catch(e){if(gen===viewerGen)box.innerHTML='<div class="noplay">读取文件失败：'+esc(e.message)+"</div>"}
-  if(gen===viewerGen)scheduleSlide(gen);
+    else swapViewerLayer(`<div class="noplay">🎬<br>这个格式（.${f.ext}）浏览器播不了<br>请在资源管理器里用本地播放器打开：<br>${esc(f.path)}</div>`,dir,url);
+  }catch(e){if(gen===viewerGen)swapViewerLayer('<div class="noplay">读取文件失败：'+esc(e.message)+"</div>",dir,null)}
+  if(gen===viewerGen){scheduleSlide(gen);preloadNextImage(idx)}
 }
 function closeViewer(){
   saveViewerProgress();
   stopSlideshow();exitViewerImmersive();
   cancelArrowHold(false);
   viewerGen++;
-  $("#viewer").classList.add("hidden");$("#v-content").innerHTML="";viewerIdx=-1;
+  $("#viewer").classList.add("hidden");
+  document.querySelectorAll("#v-content .v-layer").forEach(removeViewerLayer);
+  $("#v-content").innerHTML="";viewerIdx=-1;clearViewerPreload();
   $("#v-marks").classList.add("hidden");$("#v-marks").innerHTML="";
-  viewerVideoEl=null;
-  if(viewerUrl){URL.revokeObjectURL(viewerUrl);viewerUrl=null}
+  viewerVideoEl=null;viewerUrl=null; /* 各层 URL 已在 removeViewerLayer 释放 */
 }
 $("#v-close").onclick=closeViewer;
-$("#v-prev").onclick=()=>{if(viewerIdx>0)openViewer(viewerIdx-1)};
-$("#v-next").onclick=()=>{if(viewerIdx<filtered.length-1)openViewer(viewerIdx+1)};
+$("#v-prev").onclick=()=>{if(viewerIdx>0)openViewer(viewerIdx-1,-1)};
+$("#v-next").onclick=()=>{if(viewerIdx<filtered.length-1)openViewer(viewerIdx+1,1)};
 $("#v-fav").onclick=()=>{const f=filtered[viewerIdx];const m=meta(f.path);pushUndo(m.fav?"取消收藏文件":"收藏文件");m.fav=!m.fav;saveData();$("#v-fav").textContent=m.fav?"⭐ 已收藏":"☆ 收藏";renderSidebar();refreshCard(f.path)};
 $("#v-edit").onclick=()=>editMeta([filtered[viewerIdx].path],true);
 $("#v-del").onclick=async()=>{const f=filtered[viewerIdx];if(await deleteFiles([f.path],true)){closeViewer();applyFilter()}};
