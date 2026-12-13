@@ -3662,7 +3662,7 @@ const AI_CLIP_ATTEMPTS=[
   {device:"webgpu",dtype:"fp32",label:"WebGPU fp32",size:"约3.3GB"},
   {device:"wasm",dtype:"q8",label:"WASM q8",size:"约834MB"},
 ];
-let aiClipAttemptIdx=-1,aiClipFailures=[],aiGpuInfo=null;
+let aiClipAttemptIdx=-1,aiClipFailures=[],aiGpuInfo=null,aiClipDead=null;
 let aiRunning=false,aiPaused=false,aiGen=0,aiProgress={done:0,total:0,failed:0};
 let aiPersonReps=new Map(),aiCoverCache=new Map(),aiLastSidebarRender=0,aiPersonSeq=0;
 const aiSleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -4215,20 +4215,25 @@ function aiShowDiag(title){
   $("#ai-diag-ok").onclick=closeModal;
   $("#ai-diag-copy").onclick=async()=>{try{await navigator.clipboard.writeText(text);toast("诊断信息已复制")}catch(e){$("#ai-diag-text").select();document.execCommand("copy");toast("诊断信息已复制")}};
 }
-async function aiClipWarmup(lib,model,tokenizer){
-  // 分塔预热（batch=1）：定位是文本塔还是图像塔失败；加载成功不等于推理可用
-  try{
-    const text=tokenizer(["照片"],{padding:true,truncation:true});
-    const out=await model(text);
-    if(!aiTensorVec(out,["l2norm_text_embeddings","text_embeddings"]))
-      throw new Error("输出无 "+AI_CLIP_DIM+" 维 text embedding（键："+Object.keys(out||{}).join(",")+"）");
-  }catch(e){throw new Error("文本塔预热失败: "+(e&&e.message||e))}
-  try{
-    const pixel={pixel_values:new lib.Tensor("float32",new Float32Array(3*512*512),[1,3,512,512])};
-    const out=await model(pixel);
-    if(!aiTensorVec(out,["l2norm_image_embeddings","image_embeddings"]))
-      throw new Error("输出无 "+AI_CLIP_DIM+" 维 image embedding（键："+Object.keys(out||{}).join(",")+"）");
-  }catch(e){throw new Error("图像塔预热失败: "+(e&&e.message||e))}
+function aiDummyImage(lib){
+  const cv=document.createElement("canvas");cv.width=64;cv.height=64;
+  const ctx=cv.getContext("2d");ctx.fillStyle="#808080";ctx.fillRect(0,0,64,64);
+  return lib.RawImage.fromCanvas(cv);
+}
+async function aiClipWarmup(lib,model,processor){
+  // ONNX 图双塔输入缺一不可：单塔调用会让另一塔拿到 zero-sized 张量（Gather_1 报错）。
+  // 官方示例也是 processor(texts, images) 双输入；单模态编码时另一塔喂 dummy。
+  const inputs=await processor(["照片"],[aiDummyImage(lib)],{padding:true,truncation:true});
+  const out=await model(inputs);
+  if(!aiTensorVec(out,["l2norm_text_embeddings","text_embeddings"]))
+    throw new Error("预热输出无 text embedding（键："+Object.keys(out||{}).join(",")+"）");
+  if(!aiTensorVec(out,["l2norm_image_embeddings","image_embeddings"]))
+    throw new Error("预热输出无 image embedding（键："+Object.keys(out||{}).join(",")+"）");
+}
+async function aiDisposeModel(model){
+  if(!model)return;
+  try{model.dispose&&await model.dispose()}catch(e){}
+  try{const ss=model.sessions||{};for(const k of Object.keys(ss)){try{ss[k]&&ss[k].release&&await ss[k].release()}catch(e){}}}catch(e){}
 }
 async function aiClipTryFrom(lib,tokenizer,processor,startIdx){
   const progress=aiProgressCallback("语义");
@@ -4243,14 +4248,14 @@ async function aiClipTryFrom(lib,tokenizer,processor,startIdx){
       model=await lib.AutoModel.from_pretrained(AI_CLIP_ID,{dtype:a.dtype,device:a.device,progress_callback:progress,
         session_options:{graphOptimizationLevel:"all",extra:{session:{disable_cpu_ep_fallback:"0"}}}});
       aiSetState("语义模型预热推理（"+a.label+"）…");
-      await aiClipWarmup(lib,model,tokenizer);
+      await aiClipWarmup(lib,model,processor);
       aiClipAttemptIdx=i;
       return {lib,model,tokenizer,processor,device:a.device,dtype:a.dtype,backend:a.label,imageMode:"",textMode:"",dummyText:null,dummyImage:null};
     }catch(e){
       const reason=(e&&e.message||String(e));
-      aiClipFailures.push(a.label+"："+reason);
+      const line=a.label+"："+reason;if(!aiClipFailures.includes(line))aiClipFailures.push(line);
       console.warn("语义模型 "+a.label+" 失败，尝试下一级",e);
-      try{model&&model.dispose&&await model.dispose()}catch(_){}
+      await aiDisposeModel(model);model=null;
       if(i<AI_CLIP_ATTEMPTS.length-1)toast(a.label+" 不可用，降级 "+AI_CLIP_ATTEMPTS[i+1].label+"…",5000);
       if(AI_CLIP_ATTEMPTS[i+1]&&AI_CLIP_ATTEMPTS[i+1].device==="wasm")setTimeout(()=>aiShowDiag("显卡后端全部失败，已降级 CPU（WASM，较慢）。把下面信息复制发给 Muse 定位："),800);
     }
@@ -4259,6 +4264,7 @@ async function aiClipTryFrom(lib,tokenizer,processor,startIdx){
 }
 function aiLoadClip(){
   if(aiClip)return Promise.resolve(aiClip);
+  if(aiClipDead)return Promise.reject(aiClipDead); // 本次会话已全梯队失败，不反复重试刷屏；用户再点 AI 分析时重置
   if(aiClipLoading)return aiClipLoading;
   aiClipLoading=(async()=>{
     aiModelsLoading=true;aiUpdateButton();
@@ -4278,6 +4284,7 @@ function aiLoadClip(){
 
       return aiClip;
     }catch(e){
+      aiClipDead=e;
       aiSetState("⚠️ 语义模型加载失败");
       aiShowDiag("语义模型所有后端均失败。把下面信息复制发给 Muse 定位：");
       toast("语义模型下载/加载失败，诊断弹窗已打开。现有浏览功能不受影响。",8000);
@@ -4293,11 +4300,11 @@ async function aiClipFallbackWasm(){
   aiClipFailures.push(backend+"：运行时推理失败");
   try{
     toast(backend+" 推理失败，语义模型降级重试…",6000);
-    try{aiClip.model.dispose&&await aiClip.model.dispose()}catch(e){}
+    await aiDisposeModel(aiClip.model);aiClip=null;
     aiClip=await aiClipTryFrom(lib,tokenizer,processor,aiClipAttemptIdx+1);
     aiSetState("语义模型就绪（"+aiClip.backend+"）");
     return true;
-  }catch(e){toast("语义模型降级也失败："+(e&&e.message||e),8000);return false}
+  }catch(e){aiClipDead=e;aiClip=null;toast("语义模型降级也失败，已停止重试（诊断弹窗可复制报错）",8000);aiShowDiag("语义模型运行时降级全部失败：");return false}
 }
 function aiLoadFace(){
   if(aiFaceReady)return Promise.resolve(true);
@@ -4365,10 +4372,11 @@ function aiTensorVec(out,keys){
   return direct?aiNormalize(direct):null;
 }
 async function aiClipImages(canvases){
-  // 批量推理：processor(null, images) -> pixel_values 批；输出 l2norm_image_embeddings [N,1024]
+  // 批量推理：processor(dummy文本, images) 双输入；输出 l2norm_image_embeddings [N,1024]
   const c=await aiLoadClip();
   const images=canvases.map(cv=>c.lib.RawImage.fromCanvas(cv));
-  const inputs=await c.processor(null,images.length===1?images[0]:images);
+  // 双塔图必须双输入：文本塔喂 dummy 文本，否则 vision Gather 拿 zero-sized 张量
+  const inputs=await c.processor(canvases.map(()=>"照片"),images,{padding:true,truncation:true});
   try{
     const out=await c.model(inputs);
     const t=out.l2norm_image_embeddings||out.image_embeddings;
@@ -4384,7 +4392,8 @@ async function aiClipImages(canvases){
 async function aiClipImage(blob,canvas){return (await aiClipImages([canvas]))[0]}
 async function aiClipTexts(texts){
   const c=await aiLoadClip();
-  const inputs=await c.processor(texts,null,{padding:true,truncation:true});
+  const dummy=aiDummyImage(c.lib);
+  const inputs=await c.processor(texts,texts.map(()=>dummy),{padding:true,truncation:true});
   try{
     const out=await c.model(inputs);
     const t=out.l2norm_text_embeddings||out.text_embeddings;
@@ -4457,6 +4466,7 @@ async function aiStartAnalysis(){
     return;
   }
   if(aiModelsLoading){toast("AI 模型正在加载，请稍等");return}
+  aiClipDead=null;aiClipFailures=[]; // 用户手动重试：清失败记录重新走梯队
   await loadAiIndex();
   const todo=aiTodoList();
   if(!todo.length&&aiTagsMissingCount()>0){
@@ -4510,7 +4520,8 @@ async function aiRunAnalysis(todo){
          try{
            const vecs=await aiClipImages(ok.map(f=>prepared.get(f.path).canvas));
            ok.forEach((f,k)=>prepared.get(f.path).clip=vecs[k]);
-         }catch(e){ // 批量失败逐张重试
+         }catch(e){ // 批量失败逐张重试（模型已判定死亡则不重试，避免刷屏）
+           if(aiClipDead){ok.forEach(f=>prepared.get(f.path).clipError=e&&e.message||String(e))}else
            for(const f of ok){try{prepared.get(f.path).clip=await aiClipImage(null,prepared.get(f.path).canvas)}catch(e2){prepared.get(f.path).clipError=e2&&e2.message||String(e2)}}
          }
        }
