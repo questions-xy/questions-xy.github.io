@@ -321,6 +321,39 @@ body.multi .mark-badge{left:40px}
 .viewed-row .cnt{flex:none;color:var(--pink-deep);font-weight:900;white-space:nowrap}
 .stat-empty{color:var(--ink-faint);font-size:.88rem;padding:8px 0}
 .modal.wide{width:min(900px,100%)}
+/* ---------- 评分星级 ---------- */
+.rating-badge{position:absolute;left:8px;top:8px;z-index:2;background:rgba(28,32,46,.55);color:#ffd66e;font-size:.72rem;font-weight:800;border-radius:999px;padding:1px 9px;pointer-events:none;letter-spacing:1px}
+body.multi .rating-badge{left:40px}
+.rate-stars{display:inline-flex;gap:1px;align-items:center}
+.rate-stars button{pointer-events:auto;border:0;background:transparent;padding:1px 2px;font-size:1rem;line-height:1;color:rgba(255,255,255,.55);text-shadow:0 1px 4px rgba(0,0,0,.5)}
+.rate-stars button.on{color:#ffd66e}
+.rate-stars button:hover{transform:scale(1.2)}
+.card-body .rate-stars button{color:#d8cdbd;text-shadow:none}
+.card-body .rate-stars button.on{color:#f2b84b}
+.ov-rate{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:.75rem;color:rgba(255,255,255,.85)}
+#v-rating{display:inline-flex;align-items:center;gap:2px}
+#v-rating .rate-stars button{font-size:1.15rem}
+#v-rating label{font-size:.8rem;color:#ccd;display:inline-flex;align-items:center;gap:4px;margin-left:6px;cursor:pointer}
+#v-rating input{accent-color:var(--pink)}
+.batch-rate{display:inline-flex;align-items:center;gap:2px;font-size:.85rem;color:var(--ink-soft)}
+.batch-rate .rate-stars button{color:#d8cdbd;text-shadow:none;font-size:1.05rem}
+.batch-rate .rate-stars button:hover{color:#f2b84b}
+.rating-filter{display:flex;align-items:center;gap:5px;font-size:.86rem;color:var(--ink-soft)}
+.rating-filter select{border:1px solid var(--line);border-radius:999px;padding:6px 10px;background:#fff;font-weight:700;color:var(--ink-soft)}
+/* ---------- 空格快速预览 ---------- */
+.quick-preview{position:fixed;inset:0;z-index:105;background:rgba(20,24,38,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:28px;backdrop-filter:blur(3px)}
+.quick-preview .qp-media{max-width:min(1100px,94vw);max-height:82vh;display:flex;align-items:center;justify-content:center}
+.quick-preview img,.quick-preview video{max-width:100%;max-height:82vh;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.5);object-fit:contain;background:#000}
+.quick-preview .qp-name{color:#fff;font-weight:700;max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quick-preview .qp-hint{color:#aab;font-size:.85rem}
+.quick-preview .qp-noplay{color:#fff;background:rgba(255,255,255,.1);border-radius:16px;padding:34px;text-align:center;line-height:1.9;max-width:90vw;word-break:break-all}
+/* ---------- 快捷键面板 ---------- */
+.keys-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 28px}
+@media(max-width:640px){.keys-grid{grid-template-columns:1fr}}
+.keys-grid h3{font-size:1.05rem;margin:14px 0 6px;color:var(--pink-deep)}
+.key-row{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:.9rem}
+.key-row .desc{color:var(--ink-soft)}
+kbd{flex:none;min-width:30px;text-align:center;background:#fff;border:1px solid var(--line);border-bottom-width:3px;border-radius:8px;padding:2px 8px;font-family:inherit;font-weight:800;font-size:.82rem;color:var(--ink)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;z-index:200;background:var(--ink);color:#fff;border-radius:999px;padding:10px 24px;font-size:.9rem;box-shadow:var(--shadow);max-width:calc(100vw - 32px);text-align:center}
 @media(max-width:820px){.sidebar{display:none}.sidebar.open{display:block;position:fixed;left:0;top:0;bottom:0;z-index:90;background:var(--paper);width:270px;max-height:none;box-shadow:var(--shadow);padding-top:20px}.grid,.mcol{gap:8px}.main{padding:14px 12px 90px}.viewer-stage{padding:0 8px 14px}.nav-btn{width:38px;height:38px}}
 </style>
@@ -374,6 +407,7 @@ body.multi .mark-badge{left:40px}
       <button class="btn ghost small" id="btn-multi" title="多选模式">☑️ 多选</button>
       <button class="btn ghost small" id="btn-rescan">↻ 重新扫描</button>
       <button class="btn ghost small" id="btn-import">＋ 导入文件</button>
+      <button class="btn ghost small" id="btn-keys" title="快捷键一览（?）">⌨️ 快捷键</button>
       <button class="btn ghost small" id="btn-stats" title="本地统计：数量、占用、分类与观看排行">📊 统计</button>
       <label style="font-size:.82rem;color:var(--ink-soft)" title="无操作自动锁定（播放视频/幻灯片时不锁）">自动锁定 <select id="auto-lock" style="border:1px solid var(--line);border-radius:999px;padding:5px 8px;background:#fff"><option value="0">关</option><option value="5">5分钟</option><option value="10">10分钟</option><option value="30">30分钟</option></select></label>
       <button class="btn ghost small" id="btn-changepass">改密码</button>
@@ -391,11 +425,12 @@ body.multi .mark-badge{left:40px}
           <button data-type="image">🖼️ 图片<span class="n"></span></button>
           <button data-type="video">🎬 视频<span class="n"></span></button>
         </div>
+        <label class="rating-filter" id="rating-filter-wrap" title="在当前范围内按星级筛选（查看器里按 1–5 快速评分）">⭐<select id="rating-filter"><option value="0">全部星级</option><option value="5">5 星</option><option value="4">≥4 星</option><option value="3">≥3 星</option><option value="2">≥2 星</option><option value="1">≥1 星</option><option value="-1">未评分</option></select></label>
         <span style="flex:1"></span>
         <label class="size-slider" title="调整卡片大小">卡片 <span aria-hidden="true">▦</span><input type="range" id="card-size" min="170" max="440" step="10" value="290"><span aria-hidden="true" style="font-size:1.05rem">▦</span></label>
         <button class="btn ghost small" id="btn-shuffle" title="打乱当前筛选范围的顺序，再点恢复原排序">🔀 随机</button>
         <label style="font-size:.86rem;color:var(--ink-soft)">排序
-          <select id="sort"><option value="mtime">修改时间</option><option value="name">文件名</option><option value="size">大小</option></select>
+          <select id="sort"><option value="mtime">修改时间</option><option value="name">文件名</option><option value="size">大小</option><option value="rating">星级</option></select>
         </label>
         <button class="btn blue small hidden" id="btn-add-bookmark">＋ 新增网址</button>
       </div>
@@ -420,6 +455,7 @@ body.multi .mark-badge{left:40px}
     <button id="v-cover" class="hidden" title="把当前画面设为这个视频的封面">🖼️ 设为封面</button>
     <button id="v-cover-reset" class="hidden" title="删除手动封面，恢复自动封面">恢复自动封面</button>
     <button id="v-full" title="全屏观看（Esc 退出全屏）">⛶ 全屏</button>
+    <span id="v-rating" title="评分：点星星或按数字键 1–5（0 清除）"></span>
     <button id="v-fav">☆ 收藏</button>
     <button id="v-edit">分类 / 标签</button>
     <button id="v-del">删除文件</button>
@@ -436,6 +472,7 @@ body.multi .mark-badge{left:40px}
 
 <div class="card-drop-hint hidden" id="card-drop-hint"></div>
 <div class="drop-overlay hidden" id="drop-overlay"><div class="drop-box">📥 松手导入图片 / 视频<small id="drop-dest"></small></div></div>
+<div class="quick-preview hidden" id="quick-preview"></div>
 <div id="modal-root"></div>
 <div class="toast hidden" id="toast"></div>
 <input type="file" id="file-picker" class="hidden" multiple>
@@ -464,7 +501,7 @@ let rootHandle=null,dataDirHandle=null,coversHandle=null,thumbsHandle=null,thumb
 let data=null; // {version,password,categories,mediaMeta,bookmarks}
 let files=new Map(); // path -> {path,name,dir,ext,type,size,mtime,handle,parent}
 let dirHandles=new Map(); // dir path -> handle
-let view={tab:"media",kind:"all",type:"all",folder:null,cat:null,tag:null}; // kind: all/fav/uncat/folder/cat/tag；type: all/image/video（与当前范围叠加）
+let view={tab:"media",kind:"all",type:"all",folder:null,cat:null,tag:null,rating:0}; // kind: all/fav/uncat/folder/cat/tag；type: all/image/video（与当前范围叠加）
 let filtered=[],rendered=0,selected=new Set(),viewerIdx=-1,coverCache=new Map(),scopedCount=0;
 let shuffleOn=false;const shuffleRank=new Map();
 const meta=path=>data.mediaMeta[path]||(data.mediaMeta[path]={cats:[],tags:[],fav:false});
@@ -785,6 +822,8 @@ function applyFilter(){
       if(view.kind==="folder"&&!(f.dir===view.folder||f.dir.startsWith(view.folder+"/")))return false;
       if(view.kind==="cat"&&!(m.cats||[]).some(id=>catDescendants(view.cat).has(id)))return false;
       if(view.kind==="tag"&&!(m.tags||[]).includes(view.tag))return false;
+      if(view.rating>0&&(m.rating||0)<view.rating)return false;
+      if(view.rating===-1&&m.rating)return false;
       if(q&&!(f.name+" "+f.path+" "+(m.tags||[]).join(" ")).toLowerCase().includes(q))return false;
       return true;
     });
@@ -797,11 +836,12 @@ function applyFilter(){
       filtered.sort((a,b)=>shuffleRank.get(a.path)-shuffleRank.get(b.path))}
     else if(view.kind==="recent-add")filtered.sort((a,b)=>Math.max(b.mtime,peekMeta(b.path).importedAt||0)-Math.max(a.mtime,peekMeta(a.path).importedAt||0));
     else if(view.kind==="recent-view")filtered.sort((a,b)=>(peekMeta(b.path).lastViewed||0)-(peekMeta(a.path).lastViewed||0));
-    else filtered.sort((a,b)=>s==="name"?a.name.localeCompare(b.name,"zh"):s==="size"?b.size-a.size:b.mtime-a.mtime);
+    else filtered.sort((a,b)=>s==="name"?a.name.localeCompare(b.name,"zh"):s==="size"?b.size-a.size:s==="rating"?((peekMeta(b.path).rating||0)-(peekMeta(a.path).rating||0))||b.mtime-a.mtime:b.mtime-a.mtime);
   }
   $("#total").textContent="共 "+filtered.length+(view.tab==="bookmarks"?" 个网址":" 个文件");
   $("#crumb").textContent=crumbText();
   $("#type-filter").classList.toggle("hidden",view.tab!=="media");
+  $("#rating-filter-wrap").classList.toggle("hidden",view.tab!=="media");
   $("#btn-add-bookmark").classList.toggle("hidden",view.tab!=="bookmarks");
   $("#btn-import").classList.toggle("hidden",view.tab!=="media");
   $("#btn-rescan").classList.toggle("hidden",view.tab!=="media");
@@ -822,7 +862,8 @@ function crumbText(){
   if(view.tab==="bookmarks")return view.kind==="cat"?"网址 · "+catPath(view.cat):view.kind==="tag"?"网址 · #"+view.tag:view.kind==="fav"?"网址 · 收藏":"网址收藏";
   const base={all:"全部媒体",fav:"我的收藏",uncat:"未分类","recent-add":"🆕 最近添加","recent-view":"👀 最近观看"}[view.kind]
     ||(view.kind==="folder"?"📁 "+(view.folder||"根目录"):view.kind==="cat"?"🏷️ "+catPath(view.cat):"# "+view.tag);
-  return view.type==="all"?base:base+" · "+(view.type==="image"?"🖼️ 图片":"🎬 视频");
+  const rt=view.rating>0?" · ⭐≥"+view.rating+"星":view.rating===-1?" · 未评分":"";
+  return (view.type==="all"?base:base+" · "+(view.type==="image"?"🖼️ 图片":"🎬 视频"))+rt;
 }
 
 /* ---------- 左侧栏 ---------- */
@@ -1103,16 +1144,19 @@ function mediaCard(f,idx){
       ${f.type==="video"?'<span class="play-hint">▶</span>':""}
       ${f.type==="video"&&m.vdone?'<span class="watched-badge">已看完</span>':""}
       ${f.type==="video"&&(m.marks||[]).length?`<span class="mark-badge" title="视频时间点书签">🔖 ${m.marks.length}</span>`:""}
+      ${m.rating?`<span class="rating-badge" ${f.type==="video"&&(m.marks||[]).length?'style="top:36px"':""} title="${m.rating} 星">${"★".repeat(m.rating)}</span>`:""}
       ${f.type==="video"&&(m.vdone||m.vt>3)?`<div class="watch-progress"><i style="width:${m.vdone?100:Math.min(100,Math.round((m.vt||0)/Math.max(1,m.vdur||m.vt||1)*100))}%"></i></div>`:""}
       <button class="fav-star" data-fav="${esc(f.path)}" title="收藏">${m.fav?"⭐":"☆"}</button>
       <input type="checkbox" class="sel-box" data-sel="${esc(f.path)}" ${selected.has(f.path)?"checked":""} title="多选">
       <div class="overlay"><div class="ov-name" title="${esc(f.path)}">${esc(f.name)}</div>
+        <div class="ov-rate">${rateStarsHTML(f.path,m.rating)}<span>${m.rating?m.rating+" 星":"未评分"}</span></div>
         <div class="ov-ops"><button data-edit="${esc(f.path)}">分类/标签</button><button data-del="${esc(f.path)}">删除</button></div></div>
     </div>
     <div class="card-body">
       <div class="card-name" title="${esc(f.path)}">${esc(f.name)}</div>
       <div class="card-meta"><span>${fmtSize(f.size)}</span><span>${new Date(f.mtime).toLocaleDateString("zh-CN")}</span>${f.dir?`<span>📁 ${esc(f.dir.split("/").pop())}</span>`:""}</div>
       <div class="card-tags">${(m.cats||[]).map(id=>`<span class="mini-cat">${esc(catName(id))}</span>`).join("")}${(m.tags||[]).map(t=>`<span class="mini-tag">#${esc(t)}</span>`).join("")}</div>
+      <div>${rateStarsHTML(f.path,m.rating)}</div>
       <div class="card-ops"><button data-edit="${esc(f.path)}">分类/标签</button><button data-del="${esc(f.path)}">删除</button></div>
     </div></div>`;
 }
@@ -1137,10 +1181,11 @@ function bindCards(){
   $$("#grid .thumb[data-path]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=e=>{if(e.target.closest("button,input"))return;
       if(document.body.classList.contains("multi")){const box=el.querySelector(".sel-box");box.checked=!box.checked;box.dispatchEvent(new Event("change"));return}
       openViewer(+el.dataset.idx)};
-    el.addEventListener("mouseenter",()=>{const f=files.get(el.dataset.path);
+    el.addEventListener("mouseenter",()=>{hoverIdx=+el.dataset.idx;const f=files.get(el.dataset.path);
       if(f&&f.type==="video"&&PLAYABLE.includes(f.ext)&&!document.body.classList.contains("multi"))schedulePreview(el)});
-    el.addEventListener("mouseleave",()=>{clearTimeout(previewTimer);if(previewEl===el)stopPreview()});
+    el.addEventListener("mouseleave",()=>{if(hoverIdx===+el.dataset.idx)hoverIdx=-1;clearTimeout(previewTimer);if(previewEl===el)stopPreview()});
   }});
+  $$("#grid [data-rate]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=e=>{e.stopPropagation();const path=el.dataset.ratePath,val=+el.dataset.rate;setRating([path],peekMeta(path).rating===val?0:val)}}});
   $$("#grid [data-fav]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>{const m=meta(el.dataset.fav);pushUndo(m.fav?"取消收藏文件":"收藏文件");m.fav=!m.fav;saveData();el.textContent=m.fav?"⭐":"☆";renderSidebar()}}});
   $$("#grid [data-sel]").forEach(el=>{if(!el._bound){el._bound=1;el.onchange=()=>{el.checked?selected.add(el.dataset.sel):selected.delete(el.dataset.sel);el.closest(".card").classList.toggle("sel",el.checked);updateBatchBar()}}});
   $$("#grid [data-edit]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>editMeta([el.dataset.edit])}});
@@ -1862,6 +1907,7 @@ async function openViewer(idx,dir=0){
   $("#v-name").textContent=f.name;
   $("#v-path").textContent=f.path+" · "+fmtSize(f.size);
   $("#v-fav").textContent=peekMeta(f.path).fav?"⭐ 已收藏":"☆ 收藏";
+  renderViewerRating();
   updateViewerVideoTools();
   const box=$("#v-content");
   if(!wasOpen)box.innerHTML='<div class="v-layer"><div class="noplay">加载中…</div></div>';
@@ -1928,6 +1974,7 @@ document.addEventListener("keydown",e=>{
   const isVideo=!!(f&&f.type==="video"&&PLAYABLE.includes(f.ext)&&viewerVideoEl);
   if(e.key==="Escape"){if(slideOn){stopSlideshow();toast("幻灯片已停止")}else if(viewerImmersive)exitViewerImmersive();else closeViewer()}
   else if((e.key==="b"||e.key==="B")&&isVideo&&!e.repeat){e.preventDefault();addVideoMark()}
+  else if(/^[0-5]$/.test(e.key)&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();rateInViewer(+e.key)}
   else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
     e.preventDefault();
     if(!isVideo){if(!e.repeat)(e.key==="ArrowLeft"?$("#v-prev"):$("#v-next")).click();return}
@@ -2226,9 +2273,12 @@ function updateBatchBar(){
   if(!selected.size){bar.classList.add("hidden");bar.innerHTML="";return}
   bar.classList.remove("hidden");
   bar.innerHTML=`<b>已选 ${selected.size} 个</b>
+    <span class="batch-rate">评分 ${[1,2,3,4,5].map(n=>`<span class="rate-stars"><button data-batch-rate="${n}" title="全部评 ${n} 星">★</button></span>`).join("")}<button class="btn ghost small" id="b-rate-clear" title="清除所选评分">清星</button></span>
     <button class="btn blue small" id="b-edit">批量分类/标签</button>
     <button class="btn danger small" id="b-del">删除文件</button>
     <button class="btn ghost small" id="b-clear">取消选择</button>`;
+  $$("#batchbar [data-batch-rate]").forEach(b=>b.onclick=()=>setRating([...selected],+b.dataset.batchRate));
+  $("#b-rate-clear").onclick=()=>setRating([...selected],0);
   $("#b-edit").onclick=()=>editMeta([...selected]);
   $("#b-del").onclick=()=>deleteFiles([...selected]);
   $("#b-clear").onclick=()=>{selected.clear();updateBatchBar();applyFilter()};
@@ -2863,6 +2913,147 @@ $("#btn-stats").onclick=()=>{
   });
 };
 
+
+/* ---------- 评分星级（极速：查看器按 1–5 自动下一张） ---------- */
+let hoverIdx=-1;
+function rateStarsHTML(path,rating){
+  return `<span class="rate-stars">${[1,2,3,4,5].map(n=>`<button data-rate="${n}" data-rate-path="${esc(path)}" class="${rating>=n?"on":""}" title="评 ${n} 星（再点一次清除）">★</button>`).join("")}</span>`;
+}
+function setRating(paths,val){
+  if(!paths.length)return;
+  const _snap=snapshotData();let changed=0;
+  for(const p of paths){
+    const m=meta(p),f=files.get(p);if(f){m.name=f.name;m.size=f.size}
+    if((m.rating||0)!==val){if(val)m.rating=val;else delete m.rating;changed++}
+  }
+  if(!changed){toast(val?paths.length+" 个文件已是 "+val+" 星":"所选文件本就未评分");return}
+  pushUndoIfChanged((paths.length>1?"批量评分 ":"评分 ")+(val?val+" 星":"清除星级")+"（"+changed+" 个文件）",_snap);
+  saveData();
+  if(view.rating!==0&&$("#viewer").classList.contains("hidden")&&$("#quick-preview").classList.contains("hidden"))applyFilter();
+  else paths.forEach(p=>{if($(`#grid .card[data-path="${CSS.escape(p)}"]`))refreshCard(p)});
+  if(viewerIdx>=0&&filtered[viewerIdx]&&paths.includes(filtered[viewerIdx].path))renderViewerRating();
+  toast(val?"已评 "+val+" 星（"+changed+" 个文件，可撤回）":"已清除星级（"+changed+" 个文件，可撤回）");
+}
+let rateAutoNext=localStorage.getItem("pichhome_private_rate_next")!=="0";
+function renderViewerRating(){
+  const box=$("#v-rating"),f=filtered[viewerIdx];
+  if(!box||!f){if(box)box.innerHTML="";return}
+  const r=peekMeta(f.path).rating||0;
+  box.innerHTML=rateStarsHTML(f.path,r)+`<label title="按 1–5 评分后自动跳到下一张，连着刷评级"><input type="checkbox" id="v-rate-next" ${rateAutoNext?"checked":""}>评分后下一张</label>`;
+  box.querySelectorAll("[data-rate]").forEach(b=>b.onclick=()=>rateInViewer(peekMeta(f.path).rating===+b.dataset.rate?0:+b.dataset.rate));
+  const cb=box.querySelector("#v-rate-next");
+  cb.onchange=()=>{rateAutoNext=cb.checked;localStorage.setItem("pichhome_private_rate_next",rateAutoNext?"1":"0")};
+}
+function rateInViewer(val){
+  const f=filtered[viewerIdx];if(!f)return;
+  setRating([f.path],val);
+  renderViewerRating();
+  showViewerHint(val?"★".repeat(val):"已清除星级",null,false);
+  if(rateAutoNext&&val>0){
+    if(viewerIdx<filtered.length-1)openViewer(viewerIdx+1,1);
+    else toast("已是最后一张，评分完成 🎉");
+  }
+}
+
+/* ---------- 空格快速预览（浏览时悬停/选中卡片按空格） ---------- */
+let qpIdx=-1,qpGen=0,qpUrl=null;
+function closeQuickPreview(){
+  qpGen++;qpIdx=-1;
+  const box=$("#quick-preview");box.classList.add("hidden");box.innerHTML="";
+  if(qpUrl){URL.revokeObjectURL(qpUrl);qpUrl=null}
+}
+async function openQuickPreview(idx){
+  const f=filtered[idx];if(!f)return;
+  stopPreview();
+  qpIdx=idx;const gen=++qpGen;
+  const box=$("#quick-preview");
+  const r=peekMeta(f.path).rating||0;
+  box.innerHTML=`<div class="qp-media"><div class="qp-noplay">加载中…</div></div>
+    <div class="qp-name">${esc(f.name)}${r?"　"+"★".repeat(r):""}　<span style="color:#aab;font-weight:400">${idx+1} / ${filtered.length}</span></div>
+    <div class="qp-hint">空格 / Esc 关闭 · ← → 切换 · 1–5 评分 · 点空白关闭</div>`;
+  box.classList.remove("hidden");
+  if(qpUrl){URL.revokeObjectURL(qpUrl);qpUrl=null}
+  try{
+    const file=await (await resolveFileHandle(f)).getFile();
+    if(gen!==qpGen)return;
+    const url=URL.createObjectURL(file);qpUrl=url;
+    const media=box.querySelector(".qp-media");
+    if(f.type==="image")media.innerHTML=`<img src="${url}" alt="${esc(f.name)}">`;
+    else if(PLAYABLE.includes(f.ext))media.innerHTML=`<video src="${url}" controls autoplay playsinline></video>`;
+    else media.innerHTML=`<div class="qp-noplay">🎬 这个格式（.${f.ext}）浏览器播不了<br>请在资源管理器里用本地播放器打开：<br>${esc(f.path)}</div>`;
+  }catch(e){
+    if(gen===qpGen)box.querySelector(".qp-media").innerHTML=`<div class="qp-noplay">读取文件失败：${esc(e.message)}</div>`;
+  }
+}
+$("#quick-preview").addEventListener("click",e=>{
+  if(e.target.id==="quick-preview"||e.target.classList.contains("qp-hint")||e.target.classList.contains("qp-name"))closeQuickPreview();
+});
+document.addEventListener("keydown",e=>{
+  const qpOpen=!$("#quick-preview").classList.contains("hidden");
+  if(qpOpen){
+    if(e.key===" "||e.key==="Spacebar"||e.key==="Escape"){e.preventDefault();if(!e.repeat)closeQuickPreview()}
+    else if(e.key==="ArrowLeft"){e.preventDefault();if(!e.repeat&&qpIdx>0)openQuickPreview(qpIdx-1)}
+    else if(e.key==="ArrowRight"){e.preventDefault();if(!e.repeat&&qpIdx<filtered.length-1)openQuickPreview(qpIdx+1)}
+    else if(/^[0-5]$/.test(e.key)&&!e.repeat){e.preventDefault();const f=filtered[qpIdx];if(f){setRating([f.path],+e.key);openQuickPreview(qpIdx)}}
+    return;
+  }
+  if(e.key!==" "&&e.key!=="Spacebar")return;
+  if($("#app").classList.contains("hidden")||view.tab!=="media")return;
+  if(!$("#viewer").classList.contains("hidden"))return;
+  if($("#modal-root").innerHTML.trim())return;
+  if(e.target.matches&&e.target.matches("input,textarea,select,[contenteditable],button"))return;
+  let idx=hoverIdx>=0&&filtered[hoverIdx]?hoverIdx:-1;
+  if(idx<0&&selected.size)idx=filtered.findIndex(f=>selected.has(f.path));
+  if(idx<0)return;
+  e.preventDefault();if(!e.repeat)openQuickPreview(idx);
+});
+
+/* ---------- 快捷键面板（? 或顶栏按钮） ---------- */
+function openShortcuts(){
+  if($("#keys-panel")){closeModal();return}
+  const row=(k,d)=>`<div class="key-row"><kbd>${k}</kbd><span class="desc">${d}</span></div>`;
+  openModal(`<div id="keys-panel"><h2>⌨️ 快捷键一览</h2>
+  <div class="keys-grid">
+    <div><h3>浏览</h3>
+      ${row("空格","悬停/选中卡片快速预览（再按关闭，←→ 切换）")}
+      ${row("1 – 5","评分（查看器/预览里，0 清除；可自动下一张）")}
+      ${row("Ctrl + A","多选模式全选 / 取消全选")}
+      ${row("Ctrl + 拖拽","多选框选时取消框内选择")}
+      ${row("Ctrl + Z","撤回上一步（最多 20 步）")}
+      ${row("?","打开 / 关闭本面板")}
+    </div>
+    <div><h3>查看器</h3>
+      ${row("← →","图片切换上一张 / 下一张")}
+      ${row("← → 短按","视频后退 / 前进 15 秒")}
+      ${row("← → 长按","视频 2 倍速倒退 / 快进，松开恢复")}
+      ${row("空格","视频暂停/播放；幻灯片暂停/继续")}
+      ${row("B","视频当前时间加书签")}
+      ${row("滚轮 / 双击","图片缩放 / 放大复位")}
+      ${row("Esc","退出幻灯片/全屏，再按关闭查看器")}
+    </div>
+    <div><h3>隐私</h3>
+      ${row("` 或 F2","老板键：瞬间锁定切空白页")}
+      ${row("Esc","关闭预览 / 弹窗")}
+    </div>
+    <div><h3>鼠标</h3>
+      ${row("悬停卡片","视频静音预览；浮现星级/分类/删除")}
+      ${row("拖卡片","拖到左侧分类归类（多选整批）")}
+      ${row("点画面左右半边","视频 -15s / +15s，长按 2 倍速")}
+      ${row("拖文件进来","导入到当前文件夹/分类")}
+    </div>
+  </div>
+  <div class="modal-ops"><button class="btn" id="keys-ok">知道了</button></div></div>`,true);
+  $("#keys-ok").onclick=closeModal;
+}
+$("#btn-keys").onclick=openShortcuts;
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&$("#keys-panel")){e.preventDefault();closeModal();return}
+  if(e.key!=="?"||e.ctrlKey||e.metaKey||e.altKey)return;
+  if($("#app").classList.contains("hidden"))return;
+  if(e.target.matches&&e.target.matches("input,textarea,select,[contenteditable]"))return;
+  e.preventDefault();openShortcuts();
+});
+
 /* ---------- 顶栏 ---------- */
 function switchTab(tab){
   view.tab=tab;view.kind="all";view.tag=null;
@@ -2874,10 +3065,12 @@ $("#tab-media").onclick=()=>switchTab("media");
 $("#tab-bookmarks").onclick=()=>switchTab("bookmarks");
 let searchTimer;$("#search").oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(applyFilter,250)};
 $("#sort").onchange=()=>{shuffleOn=false;applyFilter()};
+$("#rating-filter").onchange=e=>{view.rating=+e.target.value;applyFilter()};
 $$("#type-filter button").forEach(b=>b.onclick=()=>{view.type=b.dataset.type;renderSidebar();applyFilter()});
 $("#btn-rescan").onclick=()=>scan();
 $("#btn-menu").onclick=()=>$("#sidebar").classList.toggle("open");
 function lockApp(hint){
+  closeQuickPreview();
   if(viewerVideoEl)try{viewerVideoEl.pause()}catch(e){}
   stopPreview();
   scanGen++;backfillGen++;hdQ.splice(0).forEach(j=>j.cancelled=true);bgQ.splice(0).forEach(j=>j.cancel&&j.cancel());fgQ.length=0;scanning=false;setSync("");setThumbState("");saveThumbMeta(true);closeViewer();closeModal();shuffleOn=false;shuffleRank.clear();selected.clear();undoStack=[];deletedPaths.clear();updateUndoBtn();files=new Map();dirHandles=new Map();filtered=[];thumbSubDirs.clear();
