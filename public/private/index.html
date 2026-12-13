@@ -3673,6 +3673,29 @@ function aiEligibleCount(){let n=0;for(const f of files.values())if(aiEligible(f
 function aiAnalyzedCount(){let n=0;for(const f of files.values()){if(!aiEligible(f))continue;const it=aiIndex.items[f.path];if(it&&Array.isArray(it.clip)&&it.clip.length===AI_CLIP_DIM)n++}return n}
 function aiTodoList(){return [...files.values()].filter(f=>aiEligible(f)&&!aiItemDone(f,aiIndex.items[f.path])).sort((a,b)=>b.mtime-a.mtime)}
 function aiSetState(t){const el=$("#ai-state");if(el){el.textContent=t||"";el.title=t||""}}
+let aiStageTimer=null,aiStageStart=0,aiStageLabel="";
+function aiStage(label){
+  // 阶段状态带已用秒数：下载/编译/预热卡住时用户能看出卡在哪一步、卡了多久
+  aiStageLabel=label;aiStageStart=Date.now();
+  const tick=()=>aiSetState(aiStageLabel+"（已用 "+Math.round((Date.now()-aiStageStart)/1000)+" 秒）");
+  tick();
+  if(aiStageTimer)clearInterval(aiStageTimer);
+  aiStageTimer=setInterval(tick,1000);
+}
+function aiStageDone(){if(aiStageTimer){clearInterval(aiStageTimer);aiStageTimer=null}}
+function aiWithTimeout(promise,ms,label,activity){
+  // activity: {t:时间戳}，有进展（下载回调）时外部刷新 t，超时按「无进展时长」算，避免慢网下载被误杀
+  return new Promise((resolve,reject)=>{
+    let settled=false;
+    const iv=setInterval(()=>{
+      const last=activity?activity.t:aiStageStart;
+      if(Date.now()-last>ms&&!settled){settled=true;clearInterval(iv);
+        reject(new Error(label+"超时（"+Math.round(ms/1000)+" 秒无进展，已自动降级）"))}
+    },1000);
+    Promise.resolve(promise).then(v=>{if(!settled){settled=true;clearInterval(iv);resolve(v)}else if(v&&v.sessions)aiDisposeModel(v)},
+      e=>{if(!settled){settled=true;clearInterval(iv);reject(e)}});
+  });
+}
 function aiUpdateButton(){
   const btn=$("#btn-ai");if(!btn)return;
   if(aiRunning)btn.textContent=aiPaused?"▶ 继续AI "+aiProgress.done+"/"+aiProgress.total:"⏸ 暂停AI "+aiProgress.done+"/"+aiProgress.total;
@@ -4167,15 +4190,17 @@ function aiConfirmLoad(opts){
   $("#ai-confirm-cancel").onclick=closeModal;
   $("#ai-confirm-ok").onclick=()=>{closeModal();opts.onOk()};
 }
-function aiProgressCallback(label){
+function aiProgressCallback(label,activity){
   const byFile=new Map();
   return e=>{
     if(!e)return;
+    if(activity)activity.t=Date.now();
     if(e.file&&(e.loaded!=null||e.total!=null)){
       byFile.set(e.file,{loaded:e.loaded||0,total:e.total||0});
       let l=0,t=0;for(const v of byFile.values()){l+=v.loaded;t+=v.total}
-      aiSetState("下载"+label+"模型 "+(t?Math.round(l/t*100):0)+"%（"+fmtSize(l)+(t?"/"+fmtSize(t):"")+"）");
-    }else if(e.status==="ready"||e.status==="done")aiSetState(label+"模型文件就绪…");
+      if(t&&l>=t)aiStage("下载"+label+"模型完成，正在创建会话/编译（首次较久）…");
+      else aiSetState("下载"+label+"模型 "+(t?Math.round(l/t*100):0)+"%（"+fmtSize(l)+(t?"/"+fmtSize(t):"")+"）");
+    }else if(e.status==="ready"||e.status==="done")aiStage(label+"模型文件就绪，正在创建会话/编译…");
   };
 }
 async function aiProbeGpu(lib){
@@ -4190,11 +4215,9 @@ async function aiProbeGpu(lib){
     aiGpuInfo={ok:true,desc:name,shaderF16:!!(adapter.features&&adapter.features.has("shader-f16")),
       maxBufferMB:adapter.limits?Math.round(adapter.limits.maxBufferSize/1048576):0,
       maxStorageMB:adapter.limits?Math.round(adapter.limits.maxStorageBufferBindingSize/1048576):0};
-    // 让 ONNX Runtime 也用这块 adapter（须在首个 WebGPU session 创建前设置）
-    try{
-      const wg=lib&&lib.env&&lib.env.backends&&lib.env.backends.onnx&&lib.env.backends.onnx.webgpu;
-      if(wg){wg.powerPreference="high-performance";try{wg.adapter=adapter}catch(e){}}
-    }catch(e){}
+    // 不把 adapter 直传给 ONNX Runtime：Transformers.js 3.7.2 的 env.backends.onnx.webgpu
+    // 并无官方 adapter 注入点，硬塞可能让 ORT 用未按其要求 requestDevice 的 adapter 建 session 而挂起。
+    // 走标准 device:"webgpu" 路径，adapter 仅用于诊断显示（核显/独显、shader-f16）。
   }catch(e){aiGpuInfo.desc="探测失败："+(e&&e.message||e)}
   return aiGpuInfo;
 }
@@ -4236,7 +4259,6 @@ async function aiDisposeModel(model){
   try{const ss=model.sessions||{};for(const k of Object.keys(ss)){try{ss[k]&&ss[k].release&&await ss[k].release()}catch(e){}}}catch(e){}
 }
 async function aiClipTryFrom(lib,tokenizer,processor,startIdx){
-  const progress=aiProgressCallback("语义");
   if(!aiGpuInfo)await aiProbeGpu(lib);
   const gpuOk=!!(aiGpuInfo&&aiGpuInfo.ok);
   for(let i=startIdx;i<AI_CLIP_ATTEMPTS.length;i++){
@@ -4244,14 +4266,18 @@ async function aiClipTryFrom(lib,tokenizer,processor,startIdx){
     if(a.device==="webgpu"&&!gpuOk){aiClipFailures.push(a.label+"：无可用 WebGPU");continue}
     let model=null;
     try{
-      aiSetState("加载语义模型（"+a.label+"，"+a.size+"）…");
-      model=await lib.AutoModel.from_pretrained(AI_CLIP_ID,{dtype:a.dtype,device:a.device,progress_callback:progress,
-        session_options:{graphOptimizationLevel:"all",extra:{session:{disable_cpu_ep_fallback:"0"}}}});
-      aiSetState("语义模型预热推理（"+a.label+"）…");
-      await aiClipWarmup(lib,model,processor);
+      const activity={t:Date.now()};
+      aiStage("加载语义模型（"+a.label+"，"+a.size+"）…");
+      // 不传 session_options：graphOptimizationLevel:"all" 对 0.9B 大图优化可能极慢/挂起，用库默认
+      model=await aiWithTimeout(lib.AutoModel.from_pretrained(AI_CLIP_ID,{dtype:a.dtype,device:a.device,
+        progress_callback:aiProgressCallback("语义",activity)}),180000,"加载语义模型（"+a.label+"）",activity);
+      aiStage("语义模型预热推理/编译（"+a.label+"）…");
+      await aiWithTimeout(aiClipWarmup(lib,model,processor),180000,"语义模型预热（"+a.label+"）");
+      aiStageDone();
       aiClipAttemptIdx=i;
       return {lib,model,tokenizer,processor,device:a.device,dtype:a.dtype,backend:a.label,imageMode:"",textMode:"",dummyText:null,dummyImage:null};
     }catch(e){
+      aiStageDone();
       const reason=(e&&e.message||String(e));
       const line=a.label+"："+reason;if(!aiClipFailures.includes(line))aiClipFailures.push(line);
       console.warn("语义模型 "+a.label+" 失败，尝试下一级",e);
@@ -4269,21 +4295,24 @@ function aiLoadClip(){
   aiClipLoading=(async()=>{
     aiModelsLoading=true;aiUpdateButton();
     try{
-      aiSetState("加载语义模型库…");
-      const lib=await import(AI_TRANSFORMERS_URL);
+      aiStage("加载语义模型库…");
+      const lib=await aiWithTimeout(import(AI_TRANSFORMERS_URL),120000,"加载语义模型库");
       try{lib.env.allowLocalModels=false;lib.env.useBrowserCache=true}catch(e){}
       await aiProbeGpu(lib);
       aiSetState("GPU: "+aiGpuInfo.desc+" · shader-f16:"+(aiGpuInfo.shaderF16?"有":"无"));
-      const progress=aiProgressCallback("语义");
-      aiSetState("下载语义分词器…");
-      const tokenizer=await lib.AutoTokenizer.from_pretrained(AI_CLIP_ID,{progress_callback:progress});
-      const processor=await lib.AutoProcessor.from_pretrained(AI_CLIP_ID,{progress_callback:progress});
+      const activity={t:Date.now()};
+      const progress=aiProgressCallback("语义",activity);
+      aiStage("下载语义分词器…");
+      const tokenizer=await aiWithTimeout(lib.AutoTokenizer.from_pretrained(AI_CLIP_ID,{progress_callback:progress}),180000,"下载语义分词器",activity);
+      const processor=await aiWithTimeout(lib.AutoProcessor.from_pretrained(AI_CLIP_ID,{progress_callback:progress}),180000,"下载语义处理器",activity);
       aiClipFailures=[];
       aiClip=await aiClipTryFrom(lib,tokenizer,processor,0);
+      aiStageDone();
       aiSetState("语义模型就绪（"+aiClip.backend+"）"+aiGpuSuffix());
 
       return aiClip;
     }catch(e){
+      aiStageDone();
       aiClipDead=e;
       aiSetState("⚠️ 语义模型加载失败");
       aiShowDiag("语义模型所有后端均失败。把下面信息复制发给 Muse 定位：");
@@ -4312,7 +4341,7 @@ function aiLoadFace(){
   aiFaceLoading=(async()=>{
     aiModelsLoading=true;aiUpdateButton();
     try{
-      aiSetState("下载人脸模型…");
+      aiStage("下载人脸模型…");
       if(!window.faceapi){
         await new Promise((res,rej)=>{
           const s=document.createElement("script");
@@ -4322,15 +4351,17 @@ function aiLoadFace(){
       }
       const fa=window.faceapi;
       if(!fa||!fa.nets)throw new Error("人脸模型库加载异常");
-      await Promise.all([
+      await aiWithTimeout(Promise.all([
         fa.nets.tinyFaceDetector.loadFromUri(AI_FACE_MODEL),
         fa.nets.faceLandmark68Net.loadFromUri(AI_FACE_MODEL),
         fa.nets.faceRecognitionNet.loadFromUri(AI_FACE_MODEL),
-      ]);
+      ]),120000,"下载人脸模型");
       aiFaceReady=true;
+      aiStageDone();
       aiSetState("人脸模型就绪");
       return true;
     }catch(e){
+      aiStageDone();
       aiSetState("⚠️ 人脸模型加载失败");
       toast("人脸模型下载/加载失败："+(e&&e.message||e)+"。现有浏览功能不受影响，检查网络后可重试。",8000);
       throw e;
@@ -4505,9 +4536,10 @@ async function aiRunAnalysis(todo){
     return;
   }
   if(!clipOk||!faceOk)toast("部分模型加载失败，本次先做"+(clipOk?"语义分析":"人脸分组")+"，缺失部分下次点 AI 分析会重试",7000);
-  if(clipOk){try{await aiEnsureLabelVecs()}catch(e){console.warn("AI 标签词向量生成失败",e);toast("AI 标签词向量生成失败，本次先做人脸/语义，标签下次补算",6000)}}
+  if(clipOk){aiStage("生成 AI 标签词向量…");try{await aiWithTimeout(aiEnsureLabelVecs(),300000,"生成 AI 标签词向量")}catch(e){console.warn("AI 标签词向量生成失败",e);toast("AI 标签词向量生成失败，本次先做人脸/语义，标签下次补算",6000)}aiStageDone()}
   if(gen!==aiGen){aiRunning=false;aiUpdateButton();return}
   aiBuildReps();
+  aiStage("分析中：准备第一批图片…");
   let sinceSave=0;
   for(let bi=0;bi<todo.length;bi+=4){
    const batch=todo.slice(bi,bi+4).filter(f=>files.has(f.path)&&!aiItemDone(f,aiIndex.items[f.path]));
@@ -4545,6 +4577,7 @@ async function aiRunAnalysis(todo){
       }
     }
     aiProgress.done++;sinceSave++;
+    aiStageDone();
     aiSetState("AI分析 "+aiProgress.done+"/"+aiProgress.total+(aiProgress.failed?"（失败/部分 "+aiProgress.failed+"）":"")+" · "+(aiClip?aiClip.backend:"无语义模型"));
     aiUpdateButton();
     if(sinceSave>=25){
