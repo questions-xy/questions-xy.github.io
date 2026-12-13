@@ -3666,9 +3666,10 @@ function aiClipAttempts(){
   if(!aiGpuInfo||!aiGpuInfo.ok)return[wasm];
   const q4={device:"webgpu",dtype:"q4",label:"WebGPU q4",size:"4bit量化版"};
   const fp32={device:"webgpu",dtype:"fp32",label:"WebGPU fp32",size:"约3.3GB"};
-  if(aiGpuInfo.shaderF16)return[
-    {device:"webgpu",dtype:"fp16",label:"WebGPU fp16",size:"约1.65GB"},q4,fp32,wasm];
-  return[q4,fp32,wasm];
+  const out=[q4];
+  if(aiGpuInfo.shaderF16&&aiGpuInfo.discrete)out.push({device:"webgpu",dtype:"fp16",label:"WebGPU fp16",size:"约1.65GB"});
+  out.push(fp32,wasm);
+  return out;
 }
 let aiClipAttemptIdx=-1,aiClipFailures=[],aiGpuInfo=null,aiClipDead=null;
 let aiRunning=false,aiPaused=false,aiGen=0,aiProgress={done:0,total:0,failed:0};
@@ -4262,7 +4263,7 @@ function aiConfirmLoad(opts){
     <div class="ai-note" style="font-size:.92rem;color:var(--ink-soft)">
     首次使用需要联网下载本地 AI 模型，之后浏览器缓存，不用重复下载：
     <ul style="margin:8px 0;padding-left:20px;line-height:2">
-      ${needClip?"<li>语义模型 jina-clip-v2：启动时自动检测显卡的 shader-f16 特性——有则用 fp16 版（约 1.65GB），没有则跳过它直接用 q4 量化版（不白下载）；失败自动降级 fp32（约 3.3GB）/WASM，已下载的走缓存不重复下</li>":""}
+      ${needClip?"<li>语义模型 jina-clip-v2：优先用 q4 量化版在高性能独显上跑（不白下载 fp16）；失败自动降级 fp32（约 3.3GB）/WASM，已下载的走缓存不重复下</li>":""}
       ${needFace?"<li>人脸识别模型约 <b>6.5MB</b></li>":""}
     </ul>
     模型只在你这台电脑本地运行（优先用显卡 WebGPU，没有则用 WASM、会较慢），<b>图片/视频不会上传</b>。
@@ -4294,12 +4295,14 @@ async function aiProbeGpu(lib){
     if(!adapter){aiGpuInfo.desc="requestAdapter 返回空";return aiGpuInfo}
     const info=adapter.info||{};
     const name=[info.vendor,info.architecture,info.device,info.description].filter(Boolean).join(" / ")||"未知 GPU";
-    aiGpuInfo={ok:true,desc:name,shaderF16:!!(adapter.features&&adapter.features.has("shader-f16")),
+    aiGpuInfo={ok:true,desc:name,discrete:/nvidia|amd|radeon|geforce|rtx|gtx/i.test(name),shaderF16:!!(adapter.features&&adapter.features.has("shader-f16")),
       maxBufferMB:adapter.limits?Math.round(adapter.limits.maxBufferSize/1048576):0,
       maxStorageMB:adapter.limits?Math.round(adapter.limits.maxStorageBufferBindingSize/1048576):0};
     // 不把 adapter 直传给 ONNX Runtime：Transformers.js 3.7.2 的 env.backends.onnx.webgpu
     // 并无官方 adapter 注入点，硬塞可能让 ORT 用未按其要求 requestDevice 的 adapter 建 session 而挂起。
-    // 走标准 device:"webgpu" 路径，adapter 仅用于诊断显示（核显/独显、shader-f16）。
+    // 走标准 device:"webgpu" 路径，adapter 仅用于诊断。关键：ORT 建 session 时自己 requestAdapter，
+    // 不带偏好默认拿低功耗核显（实测 Intel xe-lpg），故须在首个 session 前把 powerPreference
+    // 写进 env.backends.onnx.webgpu（ORT WebGpuFlags 官方选项），让它选高性能独显跑 q4。
   }catch(e){aiGpuInfo.desc="探测失败："+(e&&e.message||e)}
   return aiGpuInfo;
 }
@@ -4400,7 +4403,8 @@ function aiLoadClip(){
     try{
       aiStage("加载语义模型库…");
       const lib=await aiWithTimeout(import(AI_TRANSFORMERS_URL),120000,"加载语义模型库");
-      try{lib.env.allowLocalModels=false;lib.env.useBrowserCache=true}catch(e){}
+      try{lib.env.allowLocalModels=false;lib.env.useBrowserCache=true;
+        lib.env.backends.onnx.webgpu.powerPreference="high-performance"}catch(e){}
       await aiProbeGpu(lib);
       aiSetState("GPU: "+aiGpuInfo.desc+" · shader-f16:"+(aiGpuInfo.shaderF16?"有":"无"));
       const activity={t:Date.now()};
