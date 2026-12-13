@@ -234,6 +234,18 @@ body.drag-selecting .card{cursor:crosshair}
 .viewer-top select{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 10px;font-weight:700}
 .viewer-top select option{color:#222}
 .viewer-top button.slide-on{background:var(--pink);border-color:var(--pink)}
+/* 全屏沉浸（幻灯片 / 查看器全屏按钮）：黑底 contain 占满，工具栏自动隐藏 */
+.viewer.immersive{background:#000}
+.viewer.immersive:not(.ui-show){cursor:none}
+.viewer.immersive .viewer-stage{padding:0}
+.viewer.immersive .iwrap,.viewer.immersive .vwrap{width:100%;height:100%;max-width:none;max-height:none;align-items:center;justify-content:center}
+.viewer.immersive .iwrap img,.viewer.immersive .vwrap video{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;border-radius:0;box-shadow:none}
+.viewer.immersive .vwrap.no-picture{width:100%;height:100%;aspect-ratio:auto;max-height:none}
+.viewer.immersive .viewer-top{position:absolute;top:0;left:0;right:0;z-index:10;background:linear-gradient(180deg,rgba(0,0,0,.72),transparent);padding-bottom:26px;opacity:0;pointer-events:none;transform:translateY(-10px);transition:opacity .25s,transform .25s}
+.viewer.immersive .viewer-marks{position:absolute;left:0;right:0;bottom:0;z-index:10;background:linear-gradient(0deg,rgba(0,0,0,.72),transparent);padding-top:26px;opacity:0;pointer-events:none;transform:translateY(10px);transition:opacity .25s,transform .25s}
+.viewer.immersive .nav-btn{opacity:0;pointer-events:none;transition:opacity .25s}
+.viewer.immersive.ui-show .viewer-top,.viewer.immersive.ui-show .viewer-marks{opacity:1;pointer-events:auto;transform:none}
+.viewer.immersive.ui-show .nav-btn{opacity:1;pointer-events:auto}
 /* 视频书签 / 老板键 / 统计 */
 .mark-badge{position:absolute;left:8px;top:8px;z-index:2;background:rgba(28,32,46,.55);color:#fff;font-size:.7rem;font-weight:700;border-radius:999px;padding:1px 9px;pointer-events:none}
 body.multi .mark-badge{left:40px}
@@ -389,6 +401,7 @@ body.multi .mark-badge{left:40px}
     <button id="v-mark" class="hidden" title="在当前播放时间加书签（快捷键 B）">🔖 标记</button>
     <button id="v-cover" class="hidden" title="把当前画面设为这个视频的封面">🖼️ 设为封面</button>
     <button id="v-cover-reset" class="hidden" title="删除手动封面，恢复自动封面">恢复自动封面</button>
+    <button id="v-full" title="全屏观看（Esc 退出全屏）">⛶ 全屏</button>
     <button id="v-fav">☆ 收藏</button>
     <button id="v-edit">分类 / 标签</button>
     <button id="v-del">删除文件</button>
@@ -420,7 +433,7 @@ const DATA_DIR="秘密空间数据", PAGE=120;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtSize=b=>b<1024?b+" B":b<1048576?(b/1024).toFixed(1)+" KB":b<1073741824?(b/1048576).toFixed(1)+" MB":(b/1073741824).toFixed(2)+" GB";
 const fmtDur=s=>{if(!isFinite(s))return"";s=Math.round(s);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
-let toastTimer;function toast(msg,ms=3200){const t=$("#toast");t.textContent=msg;t.classList.remove("hidden");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add("hidden"),ms)}
+let toastTimer;function toast(msg,ms=3200){const t=$("#toast");const host=document.fullscreenElement||document.body;if(t.parentNode!==host)host.appendChild(t);t.textContent=msg;t.classList.remove("hidden");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add("hidden"),ms)}
 
 /* ---------- IndexedDB：文件夹句柄 + 缩略图缓存 ---------- */
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open("pichhome-private",1);r.onupgradeneeded=()=>{r.result.createObjectStore("kv");r.result.createObjectStore("thumbs")};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
@@ -1678,10 +1691,47 @@ function bindVideoCodecCheck(wrap,v,f,file,gen){
   v.addEventListener("error",()=>{if(!v.videoWidth)show()});
   setTimeout(()=>{if(gen===viewerGen&&viewerVideoEl===v)check()},2500);
 }
-/* ---------- 幻灯片 ---------- */
+/* ---------- 幻灯片 + 全屏沉浸 ---------- */
 let slideOn=false,slidePaused=false,slideTimer=null;
+let viewerImmersive=false,viewerUiTimer=null;
 function updateSlideBtn(){$("#v-slide").textContent=slideOn?(slidePaused?"⏸ 幻灯片已暂停":"⏸ 幻灯片播放中"):"▶ 幻灯片";$("#v-slide").classList.toggle("slide-on",slideOn)}
-function stopSlideshow(){slideOn=false;slidePaused=false;clearTimeout(slideTimer);slideTimer=null;updateSlideBtn()}
+function updateFullBtn(){$("#v-full").textContent=viewerImmersive?"⛶ 退出全屏":"⛶ 全屏"}
+function showViewerUi(){
+  if(!viewerImmersive)return;
+  const v=$("#viewer");v.classList.add("ui-show");
+  clearTimeout(viewerUiTimer);
+  viewerUiTimer=setTimeout(()=>{
+    if(!viewerImmersive)return;
+    if(v.querySelector(".viewer-top:hover,.viewer-marks:hover")){showViewerUi();return} /* 鼠标停在工具栏上不隐藏 */
+    v.classList.remove("ui-show");
+  },2500);
+}
+async function enterViewerImmersive(){
+  const v=$("#viewer");
+  viewerImmersive=true;v.classList.add("immersive");updateFullBtn();showViewerUi();
+  if(document.fullscreenElement===v)return;
+  try{
+    if(!v.requestFullscreen)throw new Error("unsupported");
+    await v.requestFullscreen();
+  }catch(e){
+    /* 全屏被拒绝/不支持：降级为占满窗口的沉浸模式（.immersive 已是 fixed inset:0 黑底 contain） */
+    if(viewerImmersive)toast("浏览器未允许真全屏，已切换为占满窗口的沉浸模式；Esc 退出",4200);
+  }
+}
+function exitViewerImmersive(){
+  if(!viewerImmersive&&document.fullscreenElement!==$("#viewer"))return;
+  viewerImmersive=false;clearTimeout(viewerUiTimer);viewerUiTimer=null;
+  $("#viewer").classList.remove("immersive","ui-show");updateFullBtn();
+  if(document.fullscreenElement===$("#viewer")&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
+}
+document.addEventListener("fullscreenchange",()=>{
+  if(document.fullscreenElement)return;
+  /* 浏览器层面退出全屏（多半是用户按了 Esc，keydown 不会送达）：停幻灯片、恢复查看器 */
+  if(viewerImmersive){const wasSlide=slideOn;viewerImmersive=false;clearTimeout(viewerUiTimer);$("#viewer").classList.remove("immersive","ui-show");updateFullBtn();if(wasSlide){stopSlideshow();toast("幻灯片已停止")}}
+});
+["mousemove","touchstart"].forEach(ev=>$("#viewer").addEventListener(ev,()=>showViewerUi(),{passive:true}));
+$("#v-full").onclick=()=>{viewerImmersive?(slideOn?stopSlideshow():exitViewerImmersive()):enterViewerImmersive()};
+function stopSlideshow(){const wasOn=slideOn;slideOn=false;slidePaused=false;clearTimeout(slideTimer);slideTimer=null;updateSlideBtn();if(wasOn)exitViewerImmersive()}
 function slideNext(){
   if(!slideOn||slidePaused)return;
   if(!filtered.length){stopSlideshow();return}
@@ -1704,11 +1754,11 @@ function scheduleSlide(gen){
 }
 $("#v-slide").onclick=()=>{
   if(slideOn){stopSlideshow();toast("幻灯片已停止");return}
-  slideOn=true;slidePaused=false;updateSlideBtn();
+  slideOn=true;slidePaused=false;updateSlideBtn();enterViewerImmersive();
   const f=filtered[viewerIdx];
   if(f&&f.type==="video"&&viewerVideoEl&&viewerVideoEl.ended)slideNext();
   else scheduleSlide(viewerGen);
-  toast("幻灯片播放中：图片每 "+$("#v-slide-sec").value+" 秒下一张，视频播完自动下一个；空格暂停，Esc 退出");
+  toast("全屏幻灯片：图片每 "+$("#v-slide-sec").value+" 秒下一张，视频播完自动下一个；移动鼠标显示工具栏，空格暂停，Esc 退出全屏");
 };
 $("#v-slide-sec").onchange=()=>{if(slideOn&&!slidePaused)scheduleSlide(viewerGen)};
 function saveViewerProgress(){
@@ -1774,7 +1824,7 @@ async function openViewer(idx){
 }
 function closeViewer(){
   saveViewerProgress();
-  stopSlideshow();
+  stopSlideshow();exitViewerImmersive();
   cancelArrowHold(false);
   viewerGen++;
   $("#viewer").classList.add("hidden");$("#v-content").innerHTML="";viewerIdx=-1;
@@ -1794,7 +1844,7 @@ document.addEventListener("keydown",e=>{
   if(e.target.matches&&e.target.matches("input,textarea,select,[contenteditable]"))return;
   const f=filtered[viewerIdx];
   const isVideo=!!(f&&f.type==="video"&&PLAYABLE.includes(f.ext)&&viewerVideoEl);
-  if(e.key==="Escape")closeViewer();
+  if(e.key==="Escape"){if(slideOn){stopSlideshow();toast("幻灯片已停止")}else if(viewerImmersive)exitViewerImmersive();else closeViewer()}
   else if((e.key==="b"||e.key==="B")&&isVideo&&!e.repeat){e.preventDefault();addVideoMark()}
   else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
     e.preventDefault();
@@ -1807,7 +1857,7 @@ document.addEventListener("keydown",e=>{
   }
   else if((e.key===" "||e.key==="Spacebar")&&slideOn&&!isVideo){e.preventDefault();if(e.repeat)return;
     slidePaused=!slidePaused;updateSlideBtn();
-    if(slidePaused){clearTimeout(slideTimer);slideTimer=null;toast("幻灯片已暂停，空格继续")}else{scheduleSlide(viewerGen);toast("幻灯片继续")}}
+    if(slidePaused){clearTimeout(slideTimer);slideTimer=null;showViewerUi();toast("幻灯片已暂停，空格继续")}else{scheduleSlide(viewerGen);toast("幻灯片继续")}}
   else if((e.key===" "||e.key==="Spacebar")&&isVideo){e.preventDefault();if(e.repeat)return;
     viewerVideoEl.paused?viewerVideoEl.play().catch(()=>{}):viewerVideoEl.pause()}
 });
@@ -1839,6 +1889,7 @@ function refreshCard(path){
 
 /* ---------- 分类/标签编辑（单个与批量共用） ---------- */
 function openModal(html,wide){
+  {const mr=$("#modal-root"),host=document.fullscreenElement||document.body;if(mr.parentNode!==host)host.appendChild(mr)}
   $("#modal-root").innerHTML=`<div class="modal-bg"><div class="modal${wide?" wide":""}"><div class="modal-scroll">${html}</div></div></div>`;
   $(".modal-bg").onclick=e=>{if(e.target.classList.contains("modal-bg"))closeModal()};
 }
