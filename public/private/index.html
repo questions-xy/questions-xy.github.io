@@ -3664,7 +3664,7 @@ function aiClipAttempts(){
   // 必须在 aiProbeGpu 之后调用：按 shader-f16 有无决定梯队，避免无谓下载必然失败的 fp16/q4f16
   const wasm={device:"wasm",dtype:"q8",label:"WASM q8",size:"约834MB"};
   if(!aiGpuInfo||!aiGpuInfo.ok)return[wasm];
-  const q4={device:"webgpu",dtype:"q4",label:"WebGPU q4",size:"4bit量化版"};
+  const q4={device:"webgpu",dtype:"q4",label:"WebGPU q4",size:"约821MB"};
   const fp32={device:"webgpu",dtype:"fp32",label:"WebGPU fp32",size:"约3.3GB"};
   const out=[q4];
   if(aiGpuInfo.shaderF16&&aiGpuInfo.discrete)out.push({device:"webgpu",dtype:"fp16",label:"WebGPU fp16",size:"约1.65GB"});
@@ -4190,6 +4190,41 @@ function aiCacheDtypeOf(url){
   if(/\.onnx(?:_data.*)?$/i.test(base))return "fp32";
   return null; // config/tokenizer 等共享文件，无变体之分
 }
+async function aiPersistStorage(){
+  // 请求持久存储：防浏览器在磁盘紧张时自动清理模型缓存导致重复下载耗流量
+  try{if(navigator.storage&&navigator.storage.persist){
+    const already=navigator.storage.persisted?await navigator.storage.persisted():false;
+    if(!already)await navigator.storage.persist();
+  }}catch(e){}
+}
+async function aiCachedModelFiles(){
+  // 已缓存的模型文件名集合（basename），供进度回调区分「本地缓存加载」与真下载
+  const set=new Set();
+  try{if(window.caches)for(const name of await caches.keys()){
+    const cache=await caches.open(name);
+    for(const req of await cache.keys()){
+      if(/jina-clip-v2/i.test(req.url))set.add(decodeURIComponent(req.url.split("?")[0]).split("/").pop()||"");
+    }
+  }}catch(e){}
+  return set;
+}
+async function aiDtypeCached(dtype){
+  const files=await aiCachedModelFiles();
+  for(const f of files)if(aiCacheDtypeOf(f)===dtype)return true;
+  return false;
+}
+function aiConfirmDownload(a){
+  // 降级版本无缓存时先弹窗确认流量，防自动再下几 GB（用户 VPN 流量告急）
+  return new Promise(resolve=>{
+    openModal(`<h2>⚠️ 降级需重新下载模型</h2>
+      <div class="ai-note" style="font-size:.92rem;color:var(--ink-soft);line-height:1.8">
+      上一级后端不可用，下一级 <b>${esc(a.label)}</b> 本地<b>没有缓存</b>，继续将联网下载 <b>${esc(a.size)}</b>，会消耗流量。<br>
+      取消则本次不加载语义模型（人脸分析不受影响），之后可再点「🤖 AI分析」重试。</div>
+      <div class="modal-ops"><button class="btn ghost" id="ai-dl-cancel">取消，不下载</button><button class="btn" id="ai-dl-ok">确认下载 ${esc(a.size)}</button></div>`,true);
+    $("#ai-dl-cancel").onclick=()=>{closeModal();resolve(false)};
+    $("#ai-dl-ok").onclick=()=>{closeModal();resolve(true)};
+  });
+}
 async function aiScanModelCache(){
   if(!window.caches)throw new Error("当前浏览器不支持 Cache Storage");
   if(!aiGpuInfo)await aiProbeGpu();
@@ -4263,7 +4298,7 @@ function aiConfirmLoad(opts){
     <div class="ai-note" style="font-size:.92rem;color:var(--ink-soft)">
     首次使用需要联网下载本地 AI 模型，之后浏览器缓存，不用重复下载：
     <ul style="margin:8px 0;padding-left:20px;line-height:2">
-      ${needClip?"<li>语义模型 jina-clip-v2：优先用 q4 量化版在高性能独显上跑（不白下载 fp16）；失败自动降级 fp32（约 3.3GB）/WASM，已下载的走缓存不重复下</li>":""}
+      ${needClip?"<li>语义模型 jina-clip-v2：优先用 q4 量化版在高性能独显上跑（不白下载 fp16）；失败降级到无缓存版本时会先弹窗确认流量，不会自动再下几 GB；已下载的走本地缓存不重复下，并请求浏览器持久存储防清理</li>":""}
       ${needFace?"<li>人脸识别模型约 <b>6.5MB</b></li>":""}
     </ul>
     模型只在你这台电脑本地运行（优先用显卡 WebGPU，没有则用 WASM、会较慢），<b>图片/视频不会上传</b>。
@@ -4273,12 +4308,14 @@ function aiConfirmLoad(opts){
   $("#ai-confirm-cancel").onclick=closeModal;
   $("#ai-confirm-ok").onclick=()=>{closeModal();opts.onOk()};
 }
-function aiProgressCallback(label,activity){
+function aiProgressCallback(label,activity,cachedFiles){
   const byFile=new Map();
+  const isCached=f=>!!(cachedFiles&&f&&cachedFiles.has(decodeURIComponent(String(f).split("?")[0]).split("/").pop()||""));
   return e=>{
     if(!e)return;
     if(activity)activity.t=Date.now();
     if(e.file&&(e.loaded!=null||e.total!=null)){
+      if(isCached(e.file)){aiSetState("从本地缓存加载"+label+"模型（不耗流量）…");return}
       byFile.set(e.file,{loaded:e.loaded||0,total:e.total||0});
       let l=0,t=0;for(const v of byFile.values()){l+=v.loaded;t+=v.total}
       if(t&&l>=t)aiStage("下载"+label+"模型完成，正在创建会话/编译（首次较久）…");
@@ -4370,13 +4407,16 @@ async function aiClipTryFrom(lib,tokenizer,processor,startIdx){
   for(let i=startIdx;i<attempts.length;i++){
     const a=attempts[i];
     if(a.device==="webgpu"&&!gpuOk){aiClipFailures.push(a.label+"：无可用 WebGPU");continue}
+    if(i>startIdx&&!(await aiDtypeCached(a.dtype))){
+      if(!(await aiConfirmDownload(a))){aiClipFailures.push(a.label+"：用户取消下载（无本地缓存，省流量）");continue}
+    }
     let model=null;
     try{
       const activity={t:Date.now()};
       aiStage("加载语义模型（"+a.label+"，"+a.size+"）…");
       // 不传 session_options：graphOptimizationLevel:"all" 对 0.9B 大图优化可能极慢/挂起，用库默认
       model=await aiWithTimeout(lib.AutoModel.from_pretrained(AI_CLIP_ID,{dtype:a.dtype,device:a.device,
-        progress_callback:aiProgressCallback("语义",activity)}),180000,"加载语义模型（"+a.label+"）",activity);
+        progress_callback:aiProgressCallback("语义",activity,await aiCachedModelFiles())}),180000,"加载语义模型（"+a.label+"）",activity);
       aiStage("语义模型预热推理/编译（"+a.label+"）…");
       const modes=await aiWithTimeout(aiClipWarmup(lib,model,processor,tokenizer),180000,"语义模型预热（"+a.label+"）");
       aiStageDone();
@@ -4401,6 +4441,7 @@ function aiLoadClip(){
   aiClipLoading=(async()=>{
     aiModelsLoading=true;aiUpdateButton();
     try{
+      aiPersistStorage();
       aiStage("加载语义模型库…");
       const lib=await aiWithTimeout(import(AI_TRANSFORMERS_URL),120000,"加载语义模型库");
       try{lib.env.allowLocalModels=false;lib.env.useBrowserCache=true;
@@ -4408,7 +4449,7 @@ function aiLoadClip(){
       await aiProbeGpu(lib);
       aiSetState("GPU: "+aiGpuInfo.desc+" · shader-f16:"+(aiGpuInfo.shaderF16?"有":"无"));
       const activity={t:Date.now()};
-      const progress=aiProgressCallback("语义",activity);
+      const progress=aiProgressCallback("语义",activity,await aiCachedModelFiles());
       aiStage("下载语义分词器…");
       const tokenizer=await aiWithTimeout(lib.AutoTokenizer.from_pretrained(AI_CLIP_ID,{progress_callback:progress}),180000,"下载语义分词器",activity);
       const processor=await aiWithTimeout(lib.AutoProcessor.from_pretrained(AI_CLIP_ID,{progress_callback:progress}),180000,"下载语义处理器",activity);
