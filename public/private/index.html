@@ -377,7 +377,8 @@ kbd{flex:none;min-width:30px;text-align:center;background:#fff;border:1px solid 
 .ai-suggest{background:var(--sticky);border-radius:14px;padding:10px 14px;margin:10px 0;font-size:.88rem;line-height:1.9}
 
 /* ---------- 图片旋转/翻转（只存设置，不改原图） ---------- */
-.thumb img{left:50%;top:50%;inset:auto;width:var(--iw,100%);height:var(--ih,100%);transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scaleX(var(--flip,1))}
+.thumb.transformed:not(.rot-swap) img{transform:rotate(var(--rot,0deg)) scaleX(var(--flip,1))}
+.thumb.rot-swap img{left:50%;top:50%;right:auto;bottom:auto;width:var(--iw,100%);height:var(--ih,100%);transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scaleX(var(--flip,1))}
 .iwrap.rot90 img{max-width:calc(100dvh - 150px);max-height:calc(100vw - 170px)}
 .viewer.immersive .iwrap.rot90 img{width:100dvh;height:100dvw;max-width:none;max-height:none}
 .quick-preview img.rot90{max-width:82vh;max-height:94vw}
@@ -397,7 +398,9 @@ body.detail-on .layout{max-width:1940px}
 .insp-preview{position:relative;overflow:hidden;border-radius:16px;background:var(--paper-soft);border:1px solid var(--line);box-shadow:var(--shadow-card);cursor:pointer}
 .insp-preview .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.6rem;pointer-events:none}
 .insp-preview.has-img .ph{display:none}
-.insp-preview img{position:absolute;left:50%;top:50%;width:var(--iw,100%);height:var(--ih,100%);transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scaleX(var(--flip,1));object-fit:cover;display:block}
+.insp-preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.insp-preview.transformed:not(.rot-swap) img{transform:rotate(var(--rot,0deg)) scaleX(var(--flip,1))}
+.insp-preview.rot-swap img{left:50%;top:50%;right:auto;bottom:auto;width:var(--iw,100%);height:var(--ih,100%);transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scaleX(var(--flip,1))}
 .insp-preview video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#141824;display:block}
 .insp-name{font-weight:900;font-size:1rem;line-height:1.5;margin:12px 0 2px;word-break:break-all}
 .insp-path{font-size:.78rem;color:var(--ink-faint);word-break:break-all;line-height:1.6}
@@ -630,6 +633,13 @@ const effRatio=f=>{const r=f.ratio||4/3;return rotOf(f.path)%180?1/r:r};
 function thumbRotStyle(f){
   const eff=Math.min(2.4,Math.max(.5,effRatio(f))),rot=rotOf(f.path),sw=rot%180!==0;
   return `aspect-ratio:${eff};--rot:${rot}deg;--flip:${flipOf(f.path)?-1:1};--iw:${sw?(100/eff).toFixed(3):100}%;--ih:${sw?(100*eff).toFixed(3):100}%`;
+}
+/* 无旋转/翻转时不加类：图片走默认 absolute inset 铺满、零 transform；90/270° 需交换宽高居中旋转 */
+function thumbRotClass(f){
+  const rot=rotOf(f.path);
+  if(rot%180!==0)return " transformed rot-swap";
+  if(rot||flipOf(f.path))return " transformed";
+  return "";
 }
 
 /* ---------- 密码 ---------- */
@@ -1288,7 +1298,7 @@ new IntersectionObserver(es=>{if(es[0].isIntersecting&&view.tab==="bookmarks"&&r
 function mediaCard(f,idx){
   const m=peekMeta(f.path);
   return `<div class="card media ${selected.has(f.path)?"sel":""} ${detailOn&&detailPath===f.path?"detail-sel":""}" data-path="${esc(f.path)}" draggable="true" title="可拖到左侧分类归类">
-    <div class="thumb" data-path="${esc(f.path)}" data-idx="${idx}" style="${thumbRotStyle(f)}"><span class="ph">${f.type==="video"?"🎬":"🖼️"}</span>
+    <div class="thumb${thumbRotClass(f)}" data-path="${esc(f.path)}" data-idx="${idx}" style="${thumbRotStyle(f)}"><span class="ph">${f.type==="video"?"🎬":"🖼️"}</span>
       ${f.type==="video"?'<span class="play-hint">▶</span>':""}
       ${f.type==="video"&&m.vdone?'<span class="watched-badge">已看完</span>':""}
       ${f.type==="video"&&(m.marks||[]).length?`<span class="mark-badge" title="视频时间点书签">🔖 ${m.marks.length}</span>`:""}
@@ -2701,7 +2711,7 @@ function renderInspector(){
     ?[...new Set(aiItem.faces.map(x=>x&&x.person).filter(Boolean))]:[];
   const dur0=m.vdur||0;
   body.innerHTML=`
-    <div class="insp-preview" id="insp-preview" style="${thumbRotStyle(f)}" title="双击打开查看器"><span class="ph">${f.type==="video"?"🎬":"🖼️"}</span></div>
+    <div class="insp-preview${thumbRotClass(f)}" id="insp-preview" style="${thumbRotStyle(f)}" title="双击打开查看器"><span class="ph">${f.type==="video"?"🎬":"🖼️"}</span></div>
     <div class="insp-name">${esc(f.name)}</div>
     <div class="insp-path">${esc(f.path)} <button class="insp-chip" id="insp-copy" title="复制相对路径">复制路径</button></div>
     <div class="insp-sec"><h3>文件信息</h3>
