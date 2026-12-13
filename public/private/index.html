@@ -107,8 +107,13 @@ body.show-info .card.media .card-body{height:140px;box-sizing:border-box;overflo
 .card.sel{outline:3px solid var(--pink);outline-offset:-3px}
 /* 纯净画廊：默认只看图，信息悬停浮现 */
 .card .card-body{display:none}
-body.show-info .card.media .card-body{display:block}
-.card.bookmark .card-body{display:block}
+body.show-info .card.media .card-body,body.show-info .card.bookmark .card-body{display:block}
+.card.bookmark{cursor:pointer}
+/* 网址收藏无封面：占位图上带标题，否则无法辨认 */
+.bm-ph-title{display:none;position:absolute;left:12px;right:12px;top:calc(50% + 30px);z-index:1;text-align:center;font-weight:700;font-size:.92rem;color:var(--ink-soft);line-height:1.45;overflow:hidden;text-overflow:ellipsis}
+.card.bookmark.no-cover .bm-ph-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+body.show-info .card.bookmark.no-cover .bm-ph-title{display:none}
+.overlay .ov-note{font-size:.8rem;line-height:1.5;color:rgba(255,255,255,.88);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 4px rgba(0,0,0,.5);margin-top:2px}
 .overlay{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:26px 10px 8px;background:linear-gradient(transparent,rgba(28,32,46,.72));color:#fff;opacity:0;transition:opacity .18s;pointer-events:none}
 .card:hover .overlay{opacity:1}
 .overlay .ov-name{font-size:.85rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 4px rgba(0,0,0,.5)}
@@ -144,8 +149,6 @@ body.drag-selecting .card{cursor:crosshair}
 .mini-tag{font-size:.72rem;background:var(--blue-soft);color:var(--blue-deep);border-radius:999px;padding:0 8px}
 .mini-cat{font-size:.72rem;background:var(--pink-soft);color:var(--pink-deep);border-radius:999px;padding:0 8px}
 .card-ops{display:flex;gap:6px;margin-top:9px}
-.card.bookmark .card-ops{opacity:0;transition:opacity .18s}
-.card.bookmark:hover .card-ops{opacity:1}
 .card-ops button{flex:1;border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:5px 0;font-size:.8rem;font-weight:700;color:var(--ink-soft)}
 .card-ops button:hover{border-color:var(--pink);color:var(--pink-deep)}
 .bm-note{font-size:.85rem;color:var(--ink-soft);line-height:1.6;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px}
@@ -974,9 +977,13 @@ function mediaCard(f,idx){
     </div></div>`;
 }
 function bookmarkCard(b){
-  return `<div class="card bookmark" data-bm="${b.id}">
+  return `<div class="card bookmark ${b.cover?"":"no-cover"}" data-bm="${b.id}">
     <div class="thumb" data-cover="${esc(b.cover||"")}" data-open="${esc(b.url)}" style="aspect-ratio:${clampRatio(b.coverRatio||16/9)}"><span class="ph">🔖</span>
+      <div class="bm-ph-title">${esc(b.title||b.url)}</div>
       <button class="fav-star" data-bmfav="${b.id}" title="收藏">${b.fav?"⭐":"☆"}</button>
+      <div class="overlay"><div class="ov-name" title="${esc(b.title||b.url)}">${esc(b.title||b.url)}</div>
+        ${b.note?`<div class="ov-note">${esc(b.note)}</div>`:""}
+        <div class="ov-ops"><button data-bmedit="${b.id}">编辑</button><button data-bmdel="${b.id}">删除</button></div></div>
     </div>
     <div class="card-body">
       <div class="card-name" title="${esc(b.title)}">${esc(b.title||b.url)}</div>
@@ -998,7 +1005,7 @@ function bindCards(){
   $$("#grid [data-sel]").forEach(el=>{if(!el._bound){el._bound=1;el.onchange=()=>{el.checked?selected.add(el.dataset.sel):selected.delete(el.dataset.sel);el.closest(".card").classList.toggle("sel",el.checked);updateBatchBar()}}});
   $$("#grid [data-edit]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>editMeta([el.dataset.edit])}});
   $$("#grid [data-del]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>deleteFiles([el.dataset.del])}});
-  $$("#grid .thumb[data-open]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=e=>{if(e.target.closest("button"))return;window.open(el.dataset.open,"_blank","noopener")}}});
+  $$("#grid .card.bookmark").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=e=>{if(e.target.closest("button"))return;const th=el.querySelector(".thumb[data-open]");if(th)window.open(th.dataset.open,"_blank","noopener")}}});
   $$("#grid [data-bmfav]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>{const b=data.bookmarks.find(x=>x.id===el.dataset.bmfav);pushUndo(b.fav?"取消收藏网址":"收藏网址");b.fav=!b.fav;saveData();el.textContent=b.fav?"⭐":"☆";renderSidebar()}}});
   $$("#grid [data-bmedit]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>editBookmark(el.dataset.bmedit)}});
   $$("#grid [data-bmdel]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=async()=>{
@@ -1015,16 +1022,18 @@ async function loadCover(el){
   try{
     if(!coverCache.has(name)){const fh=await coversHandle.getFileHandle(name);coverCache.set(name,URL.createObjectURL(await fh.getFile()))}
     const img=document.createElement("img");img.alt="";img.src=coverCache.get(name);
+    img.onerror=()=>{img.remove();const card=el.closest(".card");if(card)card.classList.add("no-cover")};
     img.onload=()=>{
-      if(!img.naturalWidth)return;
+      if(!img.naturalWidth){img.onerror();return}
       el.classList.add("has-img");const ph=el.querySelector(".ph");if(ph)ph.remove();
+      const card0=el.closest(".card");if(card0)card0.classList.remove("no-cover");
       const r=img.naturalWidth/img.naturalHeight;
       const card=el.closest(".card"),b=card?data.bookmarks.find(x=>x.id===card.dataset.bm):null;
       if(b&&Math.abs((b.coverRatio||0)-r)/r>.01){b.coverRatio=Math.round(r*10000)/10000;saveData()}
       if(Math.abs(parseFloat(el.style.aspectRatio||0)-clampRatio(r))>.01){el.style.aspectRatio=clampRatio(r);scheduleRelayout()}
     };
     el.prepend(img);
-  }catch(e){/* 封面文件缺失就留占位 */}
+  }catch(e){/* 封面文件缺失就留占位+标题 */const card=el.closest(".card");if(card)card.classList.add("no-cover")}
 }
 
 /* ---------- 缩略图：硬盘缓存「秘密空间数据/缩略图」+ IndexedDB 一级 + 并发队列 ---------- */
