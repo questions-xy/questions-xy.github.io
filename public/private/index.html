@@ -363,7 +363,7 @@ kbd{flex:none;min-width:30px;text-align:center;background:#fff;border:1px solid 
 .search-mode{display:flex;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px;flex:none}
 .search-mode button{border:0;background:transparent;border-radius:999px;padding:6px 12px;font-weight:700;color:var(--ink-soft);font-size:.86rem;white-space:nowrap}
 .search-mode button.on{background:var(--blue);color:#fff;box-shadow:0 4px 12px rgba(63,143,196,.3)}
-#ai-state{max-width:280px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ai-state{max-width:min(580px,62vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ai-badge{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:2;background:rgba(63,143,196,.92);color:#fff;font-size:.72rem;font-weight:800;border-radius:999px;padding:2px 10px;pointer-events:none;white-space:nowrap;box-shadow:0 4px 12px rgba(63,143,196,.35)}
 .ai-avatar{flex:none;width:34px;height:34px;border-radius:50%;background:var(--blue-soft) center/cover no-repeat;display:inline-flex;align-items:center;justify-content:center;font-size:1rem;border:2px solid #fff;box-shadow:0 2px 8px rgba(190,140,90,.25)}
 .ai-person-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -509,7 +509,7 @@ html[data-theme="dark"] ::-webkit-scrollbar-track{background:var(--paper-soft)}
     <div class="top-actions">
       <span class="save-state" id="sync-state"></span><span class="save-state" id="thumb-state"></span><span class="save-state" id="save-state"></span>
       <span class="save-state" id="ai-state"></span>
-      <button class="btn ghost small" id="btn-ai" title="本地AI：人脸分组 + 语义搜索（jina-clip-v2）。点击才下载模型（fp16约1.65GB，浏览器缓存），只在本机运行">🤖 AI分析</button>
+      <button class="btn ghost small" id="btn-ai" title="本地AI：人脸分组 + 语义搜索（jina-clip-v2）。点击才下载模型（q4f16约821MB，浏览器缓存），只在本机运行">🤖 AI分析</button>
       <button class="btn ghost small" id="btn-undo" disabled title="撤回上一步数据操作（Ctrl+Z，最多 20 步；真删除硬盘文件不可撤回）">↩️ 撤回</button>
       <button class="btn ghost small" id="btn-info" title="显示文件名等信息">ℹ️ 显示信息</button>
       <button class="btn ghost small" id="btn-detail" title="详情侧边栏：单击卡片选中看详情，双击打开查看器，方向键移动选中">ℹ️ 详情</button>
@@ -1302,8 +1302,8 @@ function mediaCard(f,idx){
       ${f.type==="video"?'<span class="play-hint">▶</span>':""}
       ${f.type==="video"&&m.vdone?'<span class="watched-badge">已看完</span>':""}
       ${f.type==="video"&&(m.marks||[]).length?`<span class="mark-badge" title="视频时间点书签">🔖 ${m.marks.length}</span>`:""}
-      ${aiSearchMode==="semantic"&&aiScores.has(f.path)?`<span class="ai-badge" title="语义匹配度（余弦相似度 ${aiScores.get(f.path).toFixed(3)}）">🤖 匹配 ${Math.max(0,Math.round(aiScores.get(f.path)*100))}%</span>`:""}
-      ${view.kind==="similar"&&aiSimilarScores.has(f.path)?`<span class="ai-badge" title="与目标的语义相似度 ${aiSimilarScores.get(f.path).toFixed(3)}">🔍 相似 ${Math.max(0,Math.round(aiSimilarScores.get(f.path)*100))}%</span>`:""}
+      ${aiSearchMode==="semantic"&&aiScores.has(f.path)?`<span class="ai-badge" title="语义匹配度（余弦相似度 ${aiScores.get(f.path).toFixed(3)}）">🤖 匹配 ${Math.max(0,aiScores.get(f.path)*100).toFixed(1)}%</span>`:""}
+      ${view.kind==="similar"&&aiSimilarScores.has(f.path)?`<span class="ai-badge" title="与目标的语义相似度 ${aiSimilarScores.get(f.path).toFixed(3)}">🔍 相似 ${Math.max(0,aiSimilarScores.get(f.path)*100).toFixed(1)}%</span>`:""}
       ${m.rating?`<span class="rating-badge" ${f.type==="video"&&(m.marks||[]).length?'style="top:36px"':""} title="${m.rating} 星">${"★".repeat(m.rating)}</span>`:""}
       ${f.type==="video"&&(m.vdone||m.vt>3)?`<div class="watch-progress"><i style="width:${m.vdone?100:Math.min(100,Math.round((m.vt||0)/Math.max(1,m.vdur||m.vt||1)*100))}%"></i></div>`:""}
       <button class="fav-star" data-fav="${esc(f.path)}" title="收藏">${m.fav?"⭐":"☆"}</button>
@@ -3634,10 +3634,10 @@ document.addEventListener("keydown",e=>{
 /* =====================================================================
    AI 模块：人脸分组 + 中文语义搜索（全部本地运行，模型点击才懒加载）
    - 语义：jinaai/jina-clip-v2（Transformers.js AutoModel+AutoProcessor，1024 维 l2norm 全量不截断，512 输入）
-     加载梯队：WebGPU fp16（约1.65GB，效果优先）→ WebGPU q4f16（约821MB）→ WebGPU fp32（约3.3GB）→ WASM q8。
+     加载梯队：WebGPU q4f16（约821MB，速度优先、效果损失小）→ WebGPU fp16（约1.65GB）→ WebGPU fp32（约3.3GB）→ WASM q8。实测 fp16 批4 约8张/分钟太慢，故 q4f16 优先。
      WebGPU q8 不在梯队：8bit MatMulNBits 在 WebGPU 不支持，必然失败。请求 adapter 用 high-performance 并显示实际 GPU。
-     每级加载后双塔预热推理，失败记录原因自动降级；已下载走浏览器缓存。分析输入用 720 高清图/视频帧（无则缩略图），
-     语义向量按 4 张一批推理（失败回退逐张）；旧模型向量检测到自动作废（人脸保留），需重新全量分析。
+     每级加载后预热推理（优先单塔直喂：图像只跑视觉塔、文本只跑文本塔，绕开 561M dummy 文本塔；不支持才双塔 dummy），失败记录原因自动降级；已下载走浏览器缓存。分析输入用 480 缩略图（模型内缩到 512，足够），
+     语义向量按 16 张一批推理（失败自动对半拆批）；旧模型向量检测到自动作废（人脸保留），需重新全量分析。
    - 人脸：@vladmandic/face-api（tinyFaceDetector + landmark68 + recognition，约 6.5MB）
      128 维 descriptor，欧氏距离 ≤0.55 归入最近人物（与人物代表向量=成员质心比）。
    - 结果存「秘密空间数据/ai-index.json」：
@@ -3657,8 +3657,8 @@ let aiIndexLoaded=false,aiIndexLoading=null,aiDirty=false,aiSaveChain=Promise.re
 let aiSearchMode="name",aiScores=new Map(),aiScoresQuery="",aiTextCache=new Map(),aiSemanticSeq=0,aiSimilarScores=new Map();
 let aiClip=null,aiFaceReady=false,aiClipLoading=null,aiFaceLoading=null,aiModelsLoading=false;
 const AI_CLIP_ATTEMPTS=[
-  {device:"webgpu",dtype:"fp16",label:"WebGPU fp16",size:"约1.65GB"},
   {device:"webgpu",dtype:"q4f16",label:"WebGPU q4f16",size:"约821MB"},
+  {device:"webgpu",dtype:"fp16",label:"WebGPU fp16",size:"约1.65GB"},
   {device:"webgpu",dtype:"fp32",label:"WebGPU fp32",size:"约3.3GB"},
   {device:"wasm",dtype:"q8",label:"WASM q8",size:"约834MB"},
 ];
@@ -4180,11 +4180,11 @@ function aiConfirmLoad(opts){
     <div class="ai-note" style="font-size:.92rem;color:var(--ink-soft)">
     首次使用需要联网下载本地 AI 模型，之后浏览器缓存，不用重复下载：
     <ul style="margin:8px 0;padding-left:20px;line-height:2">
-      ${needClip?"<li>语义模型 jina-clip-v2（WebGPU fp16，效果优先）约 <b>1.65GB</b>；显卡不支持时自动降级 q4f16（约 820MB）/fp32（约 3.3GB），可能另下其他版本（已下载的走缓存不重复下）</li>":""}
+      ${needClip?"<li>语义模型 jina-clip-v2（WebGPU q4f16，速度优先）约 <b>821MB</b>；不支持时自动降级 fp16（约 1.65GB）/fp32（约 3.3GB），可能另下其他版本（已下载的走缓存不重复下）</li>":""}
       ${needFace?"<li>人脸识别模型约 <b>6.5MB</b></li>":""}
     </ul>
     模型只在你这台电脑本地运行（优先用显卡 WebGPU，没有则用 WASM、会较慢），<b>图片/视频不会上传</b>。
-    分析对象是 720 高清图/视频封面帧，结果存到硬盘「秘密空间数据/ai-index.json」。
+    分析对象是 480 缩略图/视频封面帧，结果存到硬盘「秘密空间数据/ai-index.json」。
     文件很多时可能要跑较久，可以随时暂停，锁定即停，已完成的部分会保存。</div>
     <div class="modal-ops"><button class="btn ghost" id="ai-confirm-cancel">取消</button><button class="btn" id="ai-confirm-ok">下载并开始</button></div>`);
   $("#ai-confirm-cancel").onclick=closeModal;
@@ -4243,15 +4243,35 @@ function aiDummyImage(lib){
   const ctx=cv.getContext("2d");ctx.fillStyle="#808080";ctx.fillRect(0,0,64,64);
   return lib.RawImage.fromCanvas(cv);
 }
-async function aiClipWarmup(lib,model,processor){
-  // ONNX 图双塔输入缺一不可：单塔调用会让另一塔拿到 zero-sized 张量（Gather_1 报错）。
-  // 官方示例也是 processor(texts, images) 双输入；单模态编码时另一塔喂 dummy。
-  const inputs=await processor(["照片"],[aiDummyImage(lib)],{padding:true,truncation:true});
-  const out=await model(inputs);
-  if(!aiTensorVec(out,["l2norm_text_embeddings","text_embeddings"]))
-    throw new Error("预热输出无 text embedding（键："+Object.keys(out||{}).join(",")+"）");
-  if(!aiTensorVec(out,["l2norm_image_embeddings","image_embeddings"]))
-    throw new Error("预热输出无 image embedding（键："+Object.keys(out||{}).join(",")+"）");
+async function aiClipWarmup(lib,model,processor,tokenizer){
+  // 优先单塔直喂（只跑需要的塔）：图像 model({pixel_values})、文本 model(tokenizer(...))。
+  // 之前双塔 dummy 每批都要重算 561M 文本塔，是慢的主因之一。单塔不支持才回退双塔 dummy
+  //（双塔图缺一塔输入会拿 zero-sized 张量 Gather_1 报错，故 dummy 必须等量喂）。
+  let imageMode="dual",textMode="dual";
+  const ip=processor&&(processor.image_processor||processor.feature_extractor);
+  if(ip){
+    try{
+      const pi=await ip([aiDummyImage(lib)]);
+      const out=await model({pixel_values:pi.pixel_values});
+      if(aiTensorVec(out,["l2norm_image_embeddings","image_embeddings"]))imageMode="single";
+    }catch(e){console.warn("单塔图像预热失败，回退双塔 dummy",e)}
+  }
+  if(tokenizer){
+    try{
+      const ti=tokenizer(["a"],{padding:true,truncation:true});
+      const out=await model(ti);
+      if(aiTensorVec(out,["l2norm_text_embeddings","text_embeddings"]))textMode="single";
+    }catch(e){console.warn("单塔文本预热失败，回退双塔 dummy",e)}
+  }
+  if(imageMode!=="single"||textMode!=="single"){
+    const inputs=await processor(["a"],[aiDummyImage(lib)],{padding:true,truncation:true});
+    const out=await model(inputs);
+    if(!aiTensorVec(out,["l2norm_text_embeddings","text_embeddings"]))
+      throw new Error("预热输出无 text embedding（键："+Object.keys(out||{}).join(",")+"）");
+    if(!aiTensorVec(out,["l2norm_image_embeddings","image_embeddings"]))
+      throw new Error("预热输出无 image embedding（键："+Object.keys(out||{}).join(",")+"）");
+  }
+  return {imageMode,textMode};
 }
 async function aiDisposeModel(model){
   if(!model)return;
@@ -4272,10 +4292,10 @@ async function aiClipTryFrom(lib,tokenizer,processor,startIdx){
       model=await aiWithTimeout(lib.AutoModel.from_pretrained(AI_CLIP_ID,{dtype:a.dtype,device:a.device,
         progress_callback:aiProgressCallback("语义",activity)}),180000,"加载语义模型（"+a.label+"）",activity);
       aiStage("语义模型预热推理/编译（"+a.label+"）…");
-      await aiWithTimeout(aiClipWarmup(lib,model,processor),180000,"语义模型预热（"+a.label+"）");
+      const modes=await aiWithTimeout(aiClipWarmup(lib,model,processor,tokenizer),180000,"语义模型预热（"+a.label+"）");
       aiStageDone();
       aiClipAttemptIdx=i;
-      return {lib,model,tokenizer,processor,device:a.device,dtype:a.dtype,backend:a.label,imageMode:"",textMode:"",dummyText:null,dummyImage:null};
+      return {lib,model,tokenizer,processor,device:a.device,dtype:a.dtype,backend:a.label+"·"+(modes.imageMode==="single"?"单塔":"双塔"),imageMode:modes.imageMode,textMode:modes.textMode};
     }catch(e){
       aiStageDone();
       const reason=(e&&e.message||String(e));
@@ -4323,7 +4343,7 @@ function aiLoadClip(){
   return aiClipLoading;
 }
 async function aiClipFallbackWasm(){
-  // 运行时推理失败：从当前梯队下一级继续试（WebGPU fp16→q4f16→fp32→WASM q8）
+  // 运行时推理失败：从当前梯队下一级继续试（WebGPU q4f16→fp16→fp32→WASM q8）
   if(!aiClip||aiClipAttemptIdx>=AI_CLIP_ATTEMPTS.length-1)return false;
   const {lib,tokenizer,processor,backend}=aiClip;
   aiClipFailures.push(backend+"：运行时推理失败");
@@ -4403,19 +4423,30 @@ function aiTensorVec(out,keys){
   return direct?aiNormalize(direct):null;
 }
 async function aiClipImages(canvases){
-  // 批量推理：processor(dummy文本, images) 双输入；输出 l2norm_image_embeddings [N,1024]
   const c=await aiLoadClip();
   const images=canvases.map(cv=>c.lib.RawImage.fromCanvas(cv));
-  // 双塔图必须双输入：文本塔喂 dummy 文本，否则 vision Gather 拿 zero-sized 张量
-  const inputs=await c.processor(canvases.map(()=>"照片"),images,{padding:true,truncation:true});
   try{
-    const out=await c.model(inputs);
+    let out;
+    if(c.imageMode==="single"){
+      const ip=c.processor.image_processor||c.processor.feature_extractor;
+      const pi=await ip(images);
+      out=await c.model({pixel_values:pi.pixel_values});
+    }else{
+      // 双塔回退：dummy 用最短 token "a"，文本塔每批重算但序列最短
+      const inputs=await c.processor(canvases.map(()=>"a"),images,{padding:true,truncation:true});
+      out=await c.model(inputs);
+    }
     const t=out.l2norm_image_embeddings||out.image_embeddings;
-    if(!t||!t.data)throw new Error("模型输出无 image embedding（键："+Object.keys(out||{}).join(",")+"）");
+    if(!t||!t.data||t.data.length<canvases.length*AI_CLIP_DIM)throw new Error("模型输出无 image embedding（键："+Object.keys(out||{}).join(",")+"）");
     const vecs=[];
     for(let i=0;i<canvases.length;i++)vecs.push(aiNormalize(Array.from(t.data.slice(i*AI_CLIP_DIM,(i+1)*AI_CLIP_DIM))));
     return vecs;
   }catch(e){
+    if(canvases.length>4){ // 大批失败（显存/算子）先对半拆，不急着降级后端
+      const h=Math.ceil(canvases.length/2);
+      return [...await aiClipImages(canvases.slice(0,h)),...await aiClipImages(canvases.slice(h))];
+    }
+    if(c.imageMode==="single"){c.imageMode="dual";console.warn("单塔图像推理失败，切双塔 dummy 重试",e);return aiClipImages(canvases)}
     if(c.device==="webgpu"&&await aiClipFallbackWasm())return aiClipImages(canvases);
     throw e;
   }
@@ -4423,16 +4454,22 @@ async function aiClipImages(canvases){
 async function aiClipImage(blob,canvas){return (await aiClipImages([canvas]))[0]}
 async function aiClipTexts(texts){
   const c=await aiLoadClip();
-  const dummy=aiDummyImage(c.lib);
-  const inputs=await c.processor(texts,texts.map(()=>dummy),{padding:true,truncation:true});
   try{
-    const out=await c.model(inputs);
+    let out;
+    if(c.textMode==="single"&&c.tokenizer){
+      out=await c.model(c.tokenizer(texts,{padding:true,truncation:true}));
+    }else{
+      const dummy=aiDummyImage(c.lib);
+      const inputs=await c.processor(texts,texts.map(()=>dummy),{padding:true,truncation:true});
+      out=await c.model(inputs);
+    }
     const t=out.l2norm_text_embeddings||out.text_embeddings;
-    if(!t||!t.data)throw new Error("模型输出无 text embedding（键："+Object.keys(out||{}).join(",")+"）");
+    if(!t||!t.data||t.data.length<texts.length*AI_CLIP_DIM)throw new Error("模型输出无 text embedding（键："+Object.keys(out||{}).join(",")+"）");
     const vecs=[];
     for(let i=0;i<texts.length;i++)vecs.push(aiNormalize(Array.from(t.data.slice(i*AI_CLIP_DIM,(i+1)*AI_CLIP_DIM))));
     return vecs;
   }catch(e){
+    if(c.textMode==="single"){c.textMode="dual";console.warn("单塔文本推理失败，切双塔 dummy 重试",e);return aiClipTexts(texts)}
     if(c.device==="webgpu"&&await aiClipFallbackWasm())return aiClipTexts(texts);
     throw e;
   }
@@ -4443,7 +4480,7 @@ const aiDot=(a,b)=>{let s=0;for(let i=0;i<AI_CLIP_DIM;i++)s+=(a[i]||0)*(b[i]||0)
 /* ---------- 人脸检测 ---------- */
 async function aiDetectFaces(canvas){
   const fa=window.faceapi;
-  const opts=new fa.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:0.5});
+  const opts=new fa.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:0.5});
   const res=await fa.detectAllFaces(canvas,opts).withFaceLandmarks().withFaceDescriptors();
   return res.map(r=>{
     const b=r.detection.box;
@@ -4457,15 +4494,17 @@ async function aiDetectFaces(canvas){
 
 /* ---------- 后台逐张分析 ---------- */
 async function aiPrepareCanvas(f){
-  // 效果优先：720 高清图/视频帧喂 512 输入模型（480 缩略图会丢细节）；无高清（原图小/手动封面）回退缩略图
+  // 480 缩略图喂模型（模型内缩到 512，480 足够）；之前逐张生成 720 高清（解原图+编码+写盘）是慢的主因之一。
+  // 缩略图多已磁盘缓存；无缩略图才回退 720 高清生成。
   let blob=null;
-  try{blob=await ensureHD(f,720)}catch(e){}
-  if(!blob){const thumb=await ensureThumb(f);blob=thumb&&thumb.blob}
+  try{const thumb=await ensureThumb(f);blob=thumb&&thumb.blob}catch(e){}
+  if(!blob){try{blob=await ensureHD(f,720)}catch(e){}}
   if(!blob)throw new Error("无可用图片（文件可能损坏或视频无法解码）");
   const bmp=await createImageBitmap(blob);
+  const scale=Math.min(1,512/Math.max(bmp.width,bmp.height));
   const canvas=document.createElement("canvas");
-  canvas.width=bmp.width;canvas.height=bmp.height;
-  canvas.getContext("2d").drawImage(bmp,0,0);
+  canvas.width=Math.max(1,Math.round(bmp.width*scale));canvas.height=Math.max(1,Math.round(bmp.height*scale));
+  canvas.getContext("2d").drawImage(bmp,0,0,canvas.width,canvas.height);
   bmp.close&&bmp.close();
   return canvas;
 }
@@ -4540,12 +4579,14 @@ async function aiRunAnalysis(todo){
   if(gen!==aiGen){aiRunning=false;aiUpdateButton();return}
   aiBuildReps();
   aiStage("分析中：准备第一批图片…");
-  let sinceSave=0;
-  for(let bi=0;bi<todo.length;bi+=4){
-   const batch=todo.slice(bi,bi+4).filter(f=>files.has(f.path)&&!aiItemDone(f,aiIndex.items[f.path]));
+  let sinceSave=0,lastSaveAt=Date.now();
+  const runStart=Date.now();let pausedMs=0;
+  const AI_BATCH=16;
+  for(let bi=0;bi<todo.length;bi+=AI_BATCH){
+   const batch=todo.slice(bi,bi+AI_BATCH).filter(f=>files.has(f.path)&&!aiItemDone(f,aiIndex.items[f.path]));
    const prepared=new Map();
    if(batch.length){
-     for(const f of batch){try{prepared.set(f.path,{canvas:await aiPrepareCanvas(f)})}catch(e){prepared.set(f.path,{error:e})}}
+     await Promise.all(batch.map(async f=>{try{prepared.set(f.path,{canvas:await aiPrepareCanvas(f)})}catch(e){prepared.set(f.path,{error:e})}}));
      if(aiClip){
        const ok=batch.filter(f=>prepared.get(f.path).canvas);
        if(ok.length){
@@ -4559,8 +4600,8 @@ async function aiRunAnalysis(todo){
        }
      }
    }
-   for(const f of todo.slice(bi,bi+4)){
-    while(aiPaused&&gen===aiGen)await aiSleep(300);
+   for(const f of todo.slice(bi,bi+AI_BATCH)){
+    {const p0=Date.now();while(aiPaused&&gen===aiGen)await aiSleep(300);pausedMs+=Date.now()-p0}
     if(gen!==aiGen)return; // 已锁定：aiStopForLock 已保存并清空
     if(files.has(f.path)&&!aiItemDone(f,aiIndex.items[f.path])){
       try{
@@ -4578,12 +4619,15 @@ async function aiRunAnalysis(todo){
     }
     aiProgress.done++;sinceSave++;
     aiStageDone();
-    aiSetState("AI分析 "+aiProgress.done+"/"+aiProgress.total+(aiProgress.failed?"（失败/部分 "+aiProgress.failed+"）":"")+" · "+(aiClip?aiClip.backend:"无语义模型"));
+    {const mins=(Date.now()-runStart-pausedMs)/60000,rate=mins>0.05?aiProgress.done/mins:0;
+     const eta=rate>0?(aiProgress.total-aiProgress.done)/rate:0;
+     const etaTxt=eta>=90?Math.floor(eta/60)+"小时"+Math.round(eta%60)+"分":Math.ceil(eta)+"分钟";
+     aiSetState("AI分析 "+aiProgress.done+"/"+aiProgress.total+(aiProgress.failed?"（失败/部分 "+aiProgress.failed+"）":"")+" · "+(aiClip?aiClip.backend:"无语义模型")+(rate?" · "+rate.toFixed(1)+"张/分钟 · 预计还需"+etaTxt:""));}
     aiUpdateButton();
-    if(sinceSave>=25){
-      sinceSave=0;
+    if(sinceSave>=200||Date.now()-lastSaveAt>60000){ // 索引 JSON 随进度变大，全量 stringify+写盘不能太频
+      sinceSave=0;lastSaveAt=Date.now();
       await saveAiIndex();
-      if(Date.now()-aiLastSidebarRender>4000){aiLastSidebarRender=Date.now();renderSidebar()}
+      if(Date.now()-aiLastSidebarRender>15000){aiLastSidebarRender=Date.now();renderSidebar()}
     }
     await aiSleep(0); // 让路给浏览/滚动
    }
