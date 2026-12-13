@@ -384,6 +384,51 @@ kbd{flex:none;min-width:30px;text-align:center;background:#fff;border:1px solid 
 .mini-aitag{font-size:.72rem;background:#efe9ff;color:#6d5bd0;border:1px solid #d9d0ff;border-radius:999px;padding:0 8px}
 .tag-chip.ai-tag-chip{border-color:#d9d0ff;color:#6d5bd0;background:#f4f0ff}
 .tag-chip.ai-tag-chip.on{background:#6d5bd0;border-color:#6d5bd0;color:#fff}
+/* ---------- 详情侧边栏（Eagle inspector 式） ---------- */
+body.detail-on .layout{max-width:1940px}
+.inspector{width:304px;flex:none;position:sticky;top:65px;max-height:calc(100vh - 65px);overflow-y:auto;padding:18px 18px 40px 14px;border-left:1px solid var(--line);background:rgba(255,255,255,.5)}
+.insp-head{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.insp-head h2{font-size:1.15rem}
+.insp-head .script{font-size:1rem}
+.insp-close{margin-left:auto;border:1px solid var(--line);background:#fff;color:var(--ink-soft);border-radius:50%;width:30px;height:30px;font-weight:700;line-height:1}
+.insp-close:hover{border-color:var(--pink);color:var(--pink-deep)}
+.insp-empty{color:var(--ink-faint);line-height:2;font-size:.9rem;text-align:center;padding:36px 10px}
+.insp-empty .big{font-size:2.4rem}
+.insp-preview{position:relative;overflow:hidden;border-radius:16px;background:var(--paper-soft);border:1px solid var(--line);box-shadow:var(--shadow-card);cursor:pointer}
+.insp-preview .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.6rem;pointer-events:none}
+.insp-preview.has-img .ph{display:none}
+.insp-preview img{position:absolute;left:50%;top:50%;width:var(--iw,100%);height:var(--ih,100%);transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scaleX(var(--flip,1));object-fit:cover;display:block}
+.insp-preview video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#141824;display:block}
+.insp-name{font-weight:900;font-size:1rem;line-height:1.5;margin:12px 0 2px;word-break:break-all}
+.insp-path{font-size:.78rem;color:var(--ink-faint);word-break:break-all;line-height:1.6}
+.insp-sec{margin-top:16px}
+.insp-sec h3{font-size:.95rem;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.insp-rows{display:grid;grid-template-columns:74px 1fr;gap:6px 10px;font-size:.86rem;line-height:1.6}
+.insp-rows dt{color:var(--ink-faint);margin:0}
+.insp-rows dd{margin:0;color:var(--ink);word-break:break-all}
+.insp-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.insp-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:#fff;color:var(--ink-soft);border-radius:999px;padding:3px 10px;font-size:.8rem;line-height:1.5}
+button.insp-chip:hover{border-color:var(--pink);color:var(--pink-deep)}
+.insp-chip.cat{background:var(--pink-soft);border-color:var(--pink);color:var(--pink-deep);font-weight:700}
+.insp-chip.tag{background:var(--blue-soft);border-color:var(--blue);color:var(--blue-deep)}
+.insp-chip .x{border:0;background:transparent;color:inherit;font-weight:900;padding:0 1px;line-height:1}
+.insp-none{font-size:.84rem;color:var(--ink-faint)}
+.insp-tag-add{display:flex;gap:6px;margin-top:8px}
+.insp-tag-add input{flex:1;min-width:0;border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:#fff;outline:none;font-size:.86rem}
+.insp-tag-add input:focus{border-color:var(--pink);box-shadow:0 0 0 3px var(--pink-soft)}
+.insp-ops{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.insp-ops button{border:1px solid var(--line);background:#fff;color:var(--ink-soft);border-radius:12px;padding:8px 6px;font-size:.86rem;font-weight:700}
+.insp-ops button:hover{border-color:var(--pink);color:var(--pink-deep)}
+.insp-ops button.danger{color:#d33}
+.insp-ops button.danger:hover{background:#e05252;border-color:#e05252;color:#fff}
+.insp-ops button.wide{grid-column:1/-1}
+.insp-rate{display:flex;align-items:center;gap:8px;font-size:.86rem;color:var(--ink-soft)}
+body.detail-on .card.detail-sel{outline:3px solid var(--pink-deep);outline-offset:-3px;box-shadow:0 10px 28px rgba(229,107,159,.35)}
+html[data-theme="dark"] .inspector{background:rgba(30,34,48,.65)}
+html[data-theme="dark"] .insp-close,html[data-theme="dark"] .insp-chip,html[data-theme="dark"] .insp-tag-add input,html[data-theme="dark"] .insp-ops button{background:#232838;color:var(--ink)}
+html[data-theme="dark"] .insp-chip.cat{background:var(--pink-soft);color:var(--pink-deep)}
+html[data-theme="dark"] .insp-chip.tag{background:var(--blue-soft);color:var(--blue-deep)}
+@media(max-width:820px){.inspector{position:fixed;right:0;top:0;bottom:0;z-index:85;width:min(320px,88vw);max-height:none;background:var(--paper);box-shadow:var(--shadow);padding-top:20px}html[data-theme="dark"] .inspector{background:var(--paper)}}
 /* ---------- 深色模式 ---------- */
 html[data-theme="dark"]{--cream:#171a24;--paper:#1e2230;--paper-soft:#262b3c;--ink:#e8eaf2;--ink-soft:#b9c0d4;--ink-faint:#8b94ad;--pink:#f49ac1;--pink-deep:#f07fb2;--pink-soft:#3d2a3a;--blue:#7ec3e8;--blue-deep:#8fd0f5;--blue-soft:#24344a;--mint:#7fc8a9;--sticky:#3a3524;--line:#343b52;--shadow:0 10px 30px rgba(0,0,0,.45);--shadow-card:0 6px 22px rgba(0,0,0,.4)}
 html[data-theme="dark"] body{background:radial-gradient(circle,rgba(244,154,193,.10) 1.2px,transparent 1.3px) 0 0/26px 26px,radial-gradient(900px 520px at 88% -6%,rgba(229,107,159,.16),transparent 65%),radial-gradient(820px 520px at -8% 12%,rgba(63,143,196,.18),transparent 65%),linear-gradient(180deg,#1a1e2b 0%,var(--cream) 340px,#141722 100%);background-attachment:fixed}
@@ -464,6 +509,7 @@ html[data-theme="dark"] ::-webkit-scrollbar-track{background:var(--paper-soft)}
       <button class="btn ghost small" id="btn-ai" title="本地AI：人脸分组 + 中文语义搜索。点击才下载模型（约195MB，浏览器缓存），只在本机运行">🤖 AI分析</button>
       <button class="btn ghost small" id="btn-undo" disabled title="撤回上一步数据操作（Ctrl+Z，最多 20 步；真删除硬盘文件不可撤回）">↩️ 撤回</button>
       <button class="btn ghost small" id="btn-info" title="显示文件名等信息">ℹ️ 显示信息</button>
+      <button class="btn ghost small" id="btn-detail" title="详情侧边栏：单击卡片选中看详情，双击打开查看器，方向键移动选中">ℹ️ 详情</button>
       <button class="btn ghost small" id="btn-multi" title="多选模式">☑️ 多选</button>
       <button class="btn ghost small" id="btn-rescan">↻ 重新扫描</button>
       <button class="btn ghost small" id="btn-import">＋ 导入文件</button>
@@ -499,6 +545,10 @@ html[data-theme="dark"] ::-webkit-scrollbar-track{background:var(--paper-soft)}
       <div class="empty hidden" id="empty"></div>
       <div id="sentinel" style="height:10px"></div>
     </main>
+    <aside class="inspector hidden" id="inspector">
+      <div class="insp-head"><h2>ℹ️ 详情</h2><span class="script">inspector</span><button class="insp-close" id="insp-close" title="关闭详情侧边栏">✕</button></div>
+      <div id="inspector-body"></div>
+    </aside>
   </div>
 </div>
 
@@ -568,6 +618,8 @@ let files=new Map(); // path -> {path,name,dir,ext,type,size,mtime,handle,parent
 let dirHandles=new Map(); // dir path -> handle
 let view={tab:"media",kind:"all",type:"all",folder:null,cat:null,tag:null,rating:0,person:null,aiTag:null,similarPath:null}; // kind: all/fav/uncat/folder/cat/tag/person；type: all/image/video（与当前范围叠加）
 let filtered=[],rendered=0,selected=new Set(),viewerIdx=-1,coverCache=new Map(),scopedCount=0;
+let detailOn=false;try{detailOn=localStorage.getItem("pichhome_private_detail")==="1"}catch(e){} /* 详情侧边栏开关（记住） */
+let detailPath=null,detailIdx=-1,detailBmId=null,detailGen=0,detailUrls=[];
 let shuffleOn=false;const shuffleRank=new Map();
 const meta=path=>data.mediaMeta[path]||(data.mediaMeta[path]={cats:[],tags:[],fav:false});
 const peekMeta=path=>data.mediaMeta[path]||{cats:[],tags:[],fav:false};
@@ -931,7 +983,10 @@ function applyFilter(){
   $("#btn-rescan").classList.toggle("hidden",view.tab!=="media");
   $("#btn-shuffle").classList.toggle("hidden",view.tab!=="media");
   $("#btn-shuffle").classList.toggle("toggle-on",shuffleOn);
-  selected.clear();updateBatchBar();
+  selected.clear();
+  if(view.tab==="media"){if(detailPath&&!filtered.some(f=>f.path===detailPath))clearDetailSelection();detailBmId=null}
+  else{if(detailBmId&&!filtered.some(b=>b.id===detailBmId))clearDetailSelection();detailPath=null}
+  updateBatchBar();
   clearVirtual();$("#grid").innerHTML="";$("#grid").classList.remove("virtual");$("#grid").style.height="";mCols=[];mHeights=[];rendered=0;renderMore();
   const empty=$("#empty");
   if(!filtered.length){
@@ -1232,7 +1287,7 @@ function renderMore(){
 new IntersectionObserver(es=>{if(es[0].isIntersecting&&view.tab==="bookmarks"&&rendered<filtered.length)renderMore()},{rootMargin:"600px"}).observe($("#sentinel"));
 function mediaCard(f,idx){
   const m=peekMeta(f.path);
-  return `<div class="card media ${selected.has(f.path)?"sel":""}" data-path="${esc(f.path)}" draggable="true" title="可拖到左侧分类归类">
+  return `<div class="card media ${selected.has(f.path)?"sel":""} ${detailOn&&detailPath===f.path?"detail-sel":""}" data-path="${esc(f.path)}" draggable="true" title="可拖到左侧分类归类">
     <div class="thumb" data-path="${esc(f.path)}" data-idx="${idx}" style="${thumbRotStyle(f)}"><span class="ph">${f.type==="video"?"🎬":"🖼️"}</span>
       ${f.type==="video"?'<span class="play-hint">▶</span>':""}
       ${f.type==="video"&&m.vdone?'<span class="watched-badge">已看完</span>':""}
@@ -1256,7 +1311,7 @@ function mediaCard(f,idx){
     </div></div>`;
 }
 function bookmarkCard(b){
-  return `<div class="card bookmark ${b.cover?"":"no-cover"}" data-bm="${b.id}" draggable="true" title="可拖到左侧分类归类">
+  return `<div class="card bookmark ${b.cover?"":"no-cover"} ${detailOn&&detailBmId===b.id?"detail-sel":""}" data-bm="${b.id}" draggable="true" title="可拖到左侧分类归类">
     <div class="thumb" data-cover="${esc(b.cover||"")}" data-open="${esc(b.url)}" style="aspect-ratio:${clampRatio(b.coverRatio||16/9)}"><span class="ph">🔖</span>
       <div class="bm-ph-title">${esc(b.title||b.url)}</div>
       <button class="fav-star" data-bmfav="${b.id}" title="收藏">${b.fav?"⭐":"☆"}</button>
@@ -1275,18 +1330,30 @@ function bookmarkCard(b){
 function bindCards(){
   $$("#grid .thumb[data-path]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=e=>{if(e.target.closest("button,input"))return;
       if(document.body.classList.contains("multi")){const box=el.querySelector(".sel-box");box.checked=!box.checked;box.dispatchEvent(new Event("change"));return}
+      if(detailOn){selectDetail(+el.dataset.idx);return} /* 详情开启：单击选中，双击打开（见下方卡片 dblclick） */
       openViewer(+el.dataset.idx)};
     el.addEventListener("mouseenter",()=>{hoverIdx=+el.dataset.idx;const f=files.get(el.dataset.path);
       if(f&&f.type==="video"&&PLAYABLE.includes(f.ext)&&!document.body.classList.contains("multi"))schedulePreview(el)});
     el.addEventListener("mouseleave",()=>{if(hoverIdx===+el.dataset.idx)hoverIdx=-1;clearTimeout(previewTimer);if(previewEl===el)stopPreview()});
   }});
   $$("#grid [data-rate]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=e=>{e.stopPropagation();const path=el.dataset.ratePath,val=+el.dataset.rate;setRating([path],peekMeta(path).rating===val?0:val)}}});
-  $$("#grid [data-fav]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>{const m=meta(el.dataset.fav);pushUndo(m.fav?"取消收藏文件":"收藏文件");m.fav=!m.fav;saveData();el.textContent=m.fav?"⭐":"☆";renderSidebar()}}});
+  $$("#grid [data-fav]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>{const m=meta(el.dataset.fav);pushUndo(m.fav?"取消收藏文件":"收藏文件");m.fav=!m.fav;saveData();el.textContent=m.fav?"⭐":"☆";renderSidebar();renderInspector()}}});
   $$("#grid [data-sel]").forEach(el=>{if(!el._bound){el._bound=1;el.onchange=()=>{el.checked?selected.add(el.dataset.sel):selected.delete(el.dataset.sel);el.closest(".card").classList.toggle("sel",el.checked);updateBatchBar()}}});
   $$("#grid [data-edit]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>editMeta([el.dataset.edit])}});
   $$("#grid [data-similar]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=e=>{e.stopPropagation();findSimilar(el.dataset.similar)}}});
   $$("#grid [data-del]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>deleteFiles([el.dataset.del])}});
-  $$("#grid .card.bookmark").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=e=>{if(e.target.closest("button"))return;const th=el.querySelector(".thumb[data-open]");if(th)window.open(th.dataset.open,"_blank","noopener")}}});
+  $$("#grid .card.media").forEach(el=>{if(!el._cardBound){el._cardBound=1;
+    el.ondblclick=e=>{if(e.target.closest("button,input"))return;
+      if(detailOn&&!document.body.classList.contains("multi")){const th=el.querySelector(".thumb[data-path]");if(th)openViewer(+th.dataset.idx)}};
+    el.onclick=e=>{if(!detailOn||document.body.classList.contains("multi"))return;
+      if(e.target.closest("button,input,.thumb"))return; /* 缩略图区已由 thumb 处理，这里补信息区单击选中 */
+      const th=el.querySelector(".thumb[data-path]");if(th)selectDetail(+th.dataset.idx)};
+  }});
+  $$("#grid .card.bookmark").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=e=>{if(e.target.closest("button"))return;
+      if(detailOn){const idx=filtered.findIndex(x=>x.id===el.dataset.bm);if(idx>=0)selectDetailBm(idx);return}
+      const th=el.querySelector(".thumb[data-open]");if(th)window.open(th.dataset.open,"_blank","noopener")};
+    el.ondblclick=e=>{if(e.target.closest("button"))return;
+      if(detailOn){const th=el.querySelector(".thumb[data-open]");if(th)window.open(th.dataset.open,"_blank","noopener")}};}});
   $$("#grid [data-bmfav]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>{const b=data.bookmarks.find(x=>x.id===el.dataset.bmfav);pushUndo(b.fav?"取消收藏网址":"收藏网址");b.fav=!b.fav;saveData();el.textContent=b.fav?"⭐":"☆";renderSidebar()}}});
   $$("#grid [data-bmedit]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>editBookmark(el.dataset.bmedit)}});
   $$("#grid [data-bmdel]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=async()=>{
@@ -2333,7 +2400,7 @@ function editMeta(paths,fromViewer){
     pushUndoIfChanged(single?"修改文件分类/标签":"批量分类/标签（"+paths.length+" 个文件）",_snap);
     saveData();closeModal();renderSidebar();
     if(fromViewer&&viewerIdx>=0)$("#v-fav").textContent=peekMeta(filtered[viewerIdx].path).fav?"⭐ 已收藏":"☆ 收藏";
-    paths.forEach(refreshCard);toast("已保存分类/标签");
+    paths.forEach(refreshCard);renderInspector();toast("已保存分类/标签");
   };
 }
 
@@ -2385,6 +2452,7 @@ document.addEventListener("keydown",e=>{
 });
 function updateBatchBar(){
   updateSelectAllBtn();
+  renderInspector();
   const bar=$("#batchbar");
   if(!selected.size){bar.classList.add("hidden");bar.innerHTML="";return}
   bar.classList.remove("hidden");
@@ -2552,6 +2620,383 @@ $("#sidebar").addEventListener("drop",e=>{
     if(!on){selected.clear();$$("#grid .sel-box").forEach(b=>b.checked=false);$$("#grid .card.sel").forEach(c=>c.classList.remove("sel"))}
     updateBatchBar()};
 })();
+
+/* ---------- 详情侧边栏（Eagle inspector 式）：单击选中看详情，双击打开查看器 ---------- */
+function detailCleanupUrls(){detailUrls.forEach(u=>URL.revokeObjectURL(u));detailUrls=[]}
+function setDetailOn(on,init){
+  detailOn=on;
+  try{localStorage.setItem("pichhome_private_detail",on?"1":"0")}catch(e){}
+  document.body.classList.toggle("detail-on",on);
+  const panel=$("#inspector");if(panel)panel.classList.toggle("hidden",!on);
+  const btn=$("#btn-detail");if(btn)btn.classList.toggle("toggle-on",on);
+  if(on)renderInspector();
+  else{detailGen++;detailCleanupUrls()}
+  if(!init&&!$("#app").classList.contains("hidden"))
+    requestAnimationFrame(()=>{relayoutMasonry();renderWindow()}); /* 面板占宽后虚拟滚动按新宽度重排 */
+}
+function clearDetailSelection(){
+  detailPath=null;detailIdx=-1;detailBmId=null;
+  $$("#grid .card.detail-sel").forEach(c=>c.classList.remove("detail-sel"));
+}
+function clearInspectorForLock(){
+  clearDetailSelection();detailGen++;detailCleanupUrls();
+  const b=$("#inspector-body");if(b)b.innerHTML="";
+}
+function markDetailCard(){
+  $$("#grid .card.detail-sel").forEach(c=>c.classList.remove("detail-sel"));
+  const sel=view.tab==="bookmarks"
+    ?(detailBmId?$(`#grid .card[data-bm="${CSS.escape(detailBmId)}"]`):null)
+    :(detailPath?$(`#grid .card[data-path="${CSS.escape(detailPath)}"]`):null);
+  if(sel)sel.classList.add("detail-sel");
+}
+function scrollDetailIntoView(idx){
+  const item=vLayout[idx];if(!item)return;
+  const grid=$("#grid"),gt=grid.getBoundingClientRect().top+scrollY;
+  const top=gt+item.y,bottom=top+item.h;
+  if(top<scrollY+76||bottom>scrollY+innerHeight-16)scrollTo({top:Math.max(0,top-90)});
+  renderWindow();markDetailCard();
+}
+function selectDetail(idx,opts){
+  const f=filtered[idx];if(!f||view.tab!=="media")return;
+  detailIdx=idx;detailPath=f.path;detailBmId=null;
+  markDetailCard();
+  if(opts&&opts.scroll)scrollDetailIntoView(idx);
+  renderInspector();
+}
+function selectDetailBm(idx,opts){
+  const b=filtered[idx];if(!b||view.tab!=="bookmarks")return;
+  detailIdx=idx;detailBmId=b.id;detailPath=null;
+  markDetailCard();
+  if(opts&&opts.scroll){
+    const card=$(`#grid .card[data-bm="${CSS.escape(b.id)}"]`);
+    if(card)card.scrollIntoView({block:"nearest"});
+  }
+  renderInspector();
+}
+function rotateDetail(delta,flip){
+  const f=detailPath?files.get(detailPath):null;if(!f||f.type!=="image")return;
+  const m=meta(f.path);
+  pushUndo(flip?"图片水平翻转":"图片旋转");
+  if(flip){if(m.flip)delete m.flip;else m.flip=true}
+  else{const r=((rotOf(f.path)+delta)%360+360)%360;if(r)m.rot=r;else delete m.rot}
+  saveData();refreshCard(f.path);relayoutMasonry();renderInspector();
+  toast(flip?(flipOf(f.path)?"已水平翻转":"已取消翻转"):"已旋转 "+rotOf(f.path)+"°");
+}
+function renderInspector(){
+  if(!detailOn)return;
+  const body=$("#inspector-body");if(!body)return;
+  const gen=++detailGen;detailCleanupUrls();
+  if(!data){body.innerHTML='<div class="insp-empty"><div class="big">ℹ️</div>解锁后单击卡片<br>在这里查看详情</div>';return}
+  if(document.body.classList.contains("multi")&&view.tab==="media"){renderInspectorMulti(body);return}
+  if(view.tab==="bookmarks"){renderInspectorBookmark(body,gen);return}
+  const f=detailPath?files.get(detailPath):null;
+  if(!f){
+    body.innerHTML='<div class="insp-empty"><div class="big">👆</div>单击卡片选中查看详情<br>双击打开查看器<br>方向键移动选中</div>';
+    return;
+  }
+  detailIdx=filtered.indexOf(f);
+  const m=peekMeta(f.path),cats=m.cats||[],tags=m.tags||[],aiTags=aiTagsOf(f.path);
+  const aiItem=aiIndex.items[f.path];
+  const personIds=aiItem&&Array.isArray(aiItem.faces)
+    ?[...new Set(aiItem.faces.map(x=>x&&x.person).filter(Boolean))]:[];
+  const dur0=m.vdur||0;
+  body.innerHTML=`
+    <div class="insp-preview" id="insp-preview" style="${thumbRotStyle(f)}" title="双击打开查看器"><span class="ph">${f.type==="video"?"🎬":"🖼️"}</span></div>
+    <div class="insp-name">${esc(f.name)}</div>
+    <div class="insp-path">${esc(f.path)} <button class="insp-chip" id="insp-copy" title="复制相对路径">复制路径</button></div>
+    <div class="insp-sec"><h3>文件信息</h3>
+      <dl class="insp-rows">
+        <dt>类型</dt><dd>${f.type==="video"?"🎬 视频":"🖼️ 图片"} · .${esc(f.ext)}</dd>
+        <dt>尺寸</dt><dd id="insp-dims">${f._dims?f._dims[0]+" × "+f._dims[1]:"读取中…"}</dd>
+        <dt>大小</dt><dd>${fmtSize(f.size)}</dd>
+        ${f.type==="video"?`<dt>时长</dt><dd id="insp-dur">${dur0?fmtDur(dur0):"读取中…"}</dd>`:""}
+        <dt>修改时间</dt><dd>${new Date(f.mtime).toLocaleString("zh-CN",{hour12:false})}</dd>
+        <dt>文件夹</dt><dd>${esc(f.dir||"根目录")}</dd>
+        ${detailIdx>=0?`<dt>位置</dt><dd>当前列表第 ${detailIdx+1} / ${filtered.length} 个</dd>`:""}
+      </dl>
+    </div>
+    <div class="insp-sec"><h3>⭐ 评分 / 收藏</h3>
+      <div class="insp-rate">${rateStarsHTML(f.path,m.rating)}<span>${m.rating?m.rating+" 星":"未评分"}</span>
+      <button class="insp-chip" id="insp-fav" style="margin-left:auto">${m.fav?"⭐ 已收藏":"☆ 收藏"}</button></div>
+    </div>
+    <div class="insp-sec"><h3>🏷️ 所在分类 <button class="insp-chip" id="insp-cats" style="margin-left:auto">修改分类</button></h3>
+      <div class="insp-chips">${cats.length?cats.map(id=>`<button class="insp-chip cat" data-insp-cat="${id}" title="查看该分类">${esc(catPath(id)||catName(id))}</button>`).join(""):'<span class="insp-none">未分类</span>'}</div>
+    </div>
+    <div class="insp-sec"><h3># 手动标签</h3>
+      <div class="insp-chips">${tags.length?tags.map(t=>`<span class="insp-chip tag" data-insp-tag="${esc(t)}" title="查看该标签" style="cursor:pointer">#${esc(t)}<button class="x" data-insp-untag="${esc(t)}" title="移除标签">✕</button></span>`).join(""):'<span class="insp-none">暂无标签</span>'}</div>
+      <div class="insp-tag-add"><input id="insp-tag-input" placeholder="输入标签，回车添加"><button class="btn small" id="insp-tag-add">添加</button></div>
+    </div>
+    <div class="insp-sec"><h3>🤖 AI 标签</h3>
+      <div class="insp-chips">${aiTags.length?aiTags.map(t=>`<button class="mini-aitag" data-insp-aitag="${esc(t.t)}" title="AI 自动标签（匹配度 ${Math.round(t.s*100)}%），点击查看该标签" style="cursor:pointer">🏷️${esc(t.t)}</button>`).join(""):'<span class="insp-none">暂无（点顶栏「🤖 AI分析」后自动生成）</span>'}</div>
+    </div>
+    ${personIds.length?`<div class="insp-sec"><h3>👤 人物</h3>
+      <div class="insp-chips">${personIds.map(id=>`<button class="insp-chip" data-insp-person="${id}" title="查看该人物全部媒体">👤 ${esc(aiPersonName(id))}</button>`).join("")}</div>
+    </div>`:""}
+    <div class="insp-sec"><h3>操作</h3>
+      <div class="insp-ops">
+        <button class="wide" id="insp-open" ${detailIdx<0?"disabled":""}>▶ 打开查看器（双击卡片也可以）</button>
+        <button id="insp-similar">🔍 找相似</button>
+        <button id="insp-edit">分类 / 标签</button>
+        ${f.type==="image"?`<button id="insp-rot-l">↺ 左转</button><button id="insp-rot-r">↻ 右转</button><button id="insp-flip">⇋ 翻转</button>`:""}
+        <button class="danger" id="insp-del">🗑️ 删除文件</button>
+      </div>
+    </div>`;
+  /* ---- 绑定 ---- */
+  const preview=$("#insp-preview");
+  preview.ondblclick=()=>{if(detailIdx>=0)openViewer(detailIdx)};
+  $("#insp-copy").onclick=async()=>{try{await navigator.clipboard.writeText(f.path);toast("已复制文件路径")}catch(e){toast("复制失败，路径可手动选中复制")}};
+  body.querySelectorAll("[data-rate]").forEach(b=>b.onclick=()=>{
+    const val=+b.dataset.rate;setRating([f.path],peekMeta(f.path).rating===val?0:val);renderInspector();
+  });
+  $("#insp-fav").onclick=()=>{
+    const mm=meta(f.path);pushUndo(mm.fav?"取消收藏文件":"收藏文件");mm.fav=!mm.fav;
+    saveData();renderSidebar();refreshCard(f.path);renderInspector();
+  };
+  $("#insp-cats").onclick=()=>editMeta([f.path]);
+  $("#insp-edit").onclick=()=>editMeta([f.path]);
+  body.querySelectorAll("[data-insp-cat]").forEach(el=>el.onclick=()=>{
+    view.kind="cat";view.cat=el.dataset.inspCat;view.tag=null;view.person=null;view.aiTag=null;view.similarPath=null;
+    renderSidebar();applyFilter();
+  });
+  body.querySelectorAll("[data-insp-tag]").forEach(el=>el.onclick=e=>{
+    if(e.target.closest("[data-insp-untag]"))return;
+    view.kind="tag";view.tag=el.dataset.inspTag;view.person=null;view.aiTag=null;view.similarPath=null;
+    renderSidebar();applyFilter();
+  });
+  body.querySelectorAll("[data-insp-untag]").forEach(el=>el.onclick=()=>{
+    const mm=meta(f.path);pushUndo("移除标签「"+el.dataset.inspUntag+"」");
+    mm.tags=(mm.tags||[]).filter(t=>t!==el.dataset.inspUntag);
+    saveData();renderSidebar();refreshCard(f.path);renderInspector();
+  });
+  const addTag=()=>{
+    const input=$("#insp-tag-input"),news=input.value.split(/[\s,，]+/).filter(Boolean);
+    if(!news.length){input.focus();return}
+    const _snap=snapshotData(),mm=meta(f.path);
+    mm.tags=[...new Set([...(mm.tags||[]),...news])];
+    if(files.get(f.path)){mm.name=f.name;mm.size=f.size}
+    pushUndoIfChanged("添加标签（"+news.join("、")+"）",_snap);
+    saveData();renderSidebar();refreshCard(f.path);renderInspector();
+    const inp=$("#insp-tag-input");if(inp)inp.focus();
+  };
+  $("#insp-tag-add").onclick=addTag;
+  $("#insp-tag-input").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addTag()}};
+  body.querySelectorAll("[data-insp-aitag]").forEach(el=>el.onclick=()=>{
+    view.kind="aitag";view.aiTag=el.dataset.inspAitag;view.tag=null;view.person=null;view.similarPath=null;
+    renderSidebar();applyFilter();
+  });
+  body.querySelectorAll("[data-insp-person]").forEach(el=>el.onclick=()=>{
+    view.kind="person";view.person=el.dataset.inspPerson;view.tag=null;view.aiTag=null;view.similarPath=null;
+    renderSidebar();applyFilter();
+  });
+  $("#insp-open").onclick=()=>{if(detailIdx>=0)openViewer(detailIdx)};
+  $("#insp-similar").onclick=()=>findSimilar(f.path);
+  const rl=$("#insp-rot-l"),rr=$("#insp-rot-r"),fl=$("#insp-flip");
+  if(rl)rl.onclick=()=>rotateDetail(-90,false);
+  if(rr)rr.onclick=()=>rotateDetail(90,false);
+  if(fl)fl.onclick=()=>rotateDetail(0,true);
+  $("#insp-del").onclick=()=>deleteFiles([f.path]);
+  loadInspectorPreview(f,gen);
+  fillInspectorMeta(f,gen);
+  if(!aiIndexLoaded&&dataDirHandle)loadAiIndex().then(()=>{if(gen===detailGen&&detailOn)renderInspector()});
+}
+async function loadInspectorPreview(f,gen){
+  const box=$("#insp-preview");if(!box)return;
+  try{
+    if(f.type==="video"&&PLAYABLE.includes(f.ext)){
+      const file=await (await resolveFileHandle(f)).getFile();
+      if(gen!==detailGen||!box.isConnected)return;
+      const url=URL.createObjectURL(file);detailUrls.push(url);
+      const v=document.createElement("video");
+      v.controls=true;v.playsInline=true;v.preload="metadata";v.src=url;
+      v.onloadedmetadata=()=>{
+        if(gen!==detailGen)return;
+        if(v.videoWidth){f._dims=[v.videoWidth,v.videoHeight];
+          const d=$("#insp-dims");if(d)d.textContent=v.videoWidth+" × "+v.videoHeight;}
+        if(v.duration){const du=$("#insp-dur");if(du)du.textContent=fmtDur(v.duration);}
+      };
+      box.appendChild(v);box.classList.add("has-img");
+      ensureThumb(f).then(val=>{
+        if(val&&val.blob&&gen===detailGen&&box.isConnected){
+          const pu=URL.createObjectURL(val.blob);detailUrls.push(pu);v.poster=pu;
+        }
+      }).catch(()=>{});
+      return;
+    }
+    const val=await ensureThumb(f);
+    if(gen!==detailGen||!box.isConnected)return;
+    if(val&&val.blob){
+      const url=URL.createObjectURL(val.blob);detailUrls.push(url);
+      const img=document.createElement("img");img.alt=f.name;img.src=url;
+      box.appendChild(img);box.classList.add("has-img");
+      if(f.type==="image")ensureHD(f,720).then(blob=>{
+        if(blob&&gen===detailGen&&box.isConnected){
+          const hu=URL.createObjectURL(blob);detailUrls.push(hu);img.src=hu;
+        }
+      }).catch(()=>{});
+    }else if(f.type==="image"){
+      const file=await (await resolveFileHandle(f)).getFile();
+      if(gen!==detailGen||!box.isConnected)return;
+      const url=URL.createObjectURL(file);detailUrls.push(url);
+      const img=document.createElement("img");img.alt=f.name;img.src=url;
+      box.appendChild(img);box.classList.add("has-img");
+    }
+    /* 不可播放视频无封面：保留 🎬 占位，打开查看器有本地播放提示 */
+  }catch(e){/* 预览失败保留占位图标 */}
+}
+async function fillInspectorMeta(f,gen){
+  try{
+    const hash=await thumbHash(f),tm=thumbMeta[hash]||[];
+    if(gen===detailGen&&tm[0]){const du=$("#insp-dur");if(du)du.textContent=fmtDur(tm[0])}
+  }catch(e){}
+  if(f._dims){if(gen===detailGen){const d=$("#insp-dims");if(d)d.textContent=f._dims[0]+" × "+f._dims[1]}return}
+  if(f.type!=="image")return; /* 视频尺寸由预览元数据填充 */
+  try{
+    const file=await (await resolveFileHandle(f)).getFile();
+    const bmp=await createImageBitmap(file);
+    f._dims=[bmp.width,bmp.height];bmp.close&&bmp.close();
+    if(gen===detailGen){const d=$("#insp-dims");if(d)d.textContent=f._dims[0]+" × "+f._dims[1]}
+  }catch(e){
+    if(gen===detailGen){const d=$("#insp-dims");if(d)d.textContent=f.ratio?("比例 "+f.ratio.toFixed(2)):"—"}
+  }
+}
+function renderInspectorMulti(body){
+  const paths=[...selected];
+  let size=0,imgs=0,vids=0;
+  for(const p of paths){const f=files.get(p);if(!f)continue;size+=f.size;if(f.type==="video")vids++;else imgs++}
+  body.innerHTML=`
+    <div class="insp-empty" style="padding:18px 10px"><div class="big">☑️</div>多选模式</div>
+    <dl class="insp-rows">
+      <dt>已选</dt><dd><b>${paths.length}</b> / ${filtered.length} 个</dd>
+      <dt>构成</dt><dd>🖼️ 图片 ${imgs} · 🎬 视频 ${vids}</dd>
+      <dt>总大小</dt><dd>${fmtSize(size)}</dd>
+    </dl>
+    <div class="insp-sec"><h3>批量评分</h3>
+      <div class="insp-rate"><span class="rate-stars">${[1,2,3,4,5].map(n=>`<button data-insp-batch-rate="${n}" title="全部评 ${n} 星">★</button>`).join("")}</span>
+      <button class="insp-chip" id="insp-batch-rate-clear">清星</button></div>
+    </div>
+    <div class="insp-sec"><h3>批量操作</h3>
+      <div class="insp-ops">
+        <button class="wide" id="insp-batch-edit" ${paths.length?"":"disabled"}>批量分类 / 标签</button>
+        <button id="insp-batch-fav" ${paths.length?"":"disabled"}>⭐ 全部收藏</button>
+        <button id="insp-batch-all">${allFilteredSelected()?"取消全选":"全选当前"}</button>
+        <button id="insp-batch-clear" ${paths.length?"":"disabled"}>取消选择</button>
+        <button class="danger" id="insp-batch-del" ${paths.length?"":"disabled"}>🗑️ 删除文件</button>
+      </div>
+      <div class="insp-none" style="margin-top:10px;line-height:1.8">框选、Ctrl 拖拽取消框选、拖已选卡片到左侧分类，照常可用。退出多选后恢复单击选中看详情。</div>
+    </div>`;
+  body.querySelectorAll("[data-insp-batch-rate]").forEach(b=>b.onclick=()=>{if(paths.length)setRating(paths,+b.dataset.inspBatchRate)});
+  $("#insp-batch-rate-clear").onclick=()=>{if(paths.length)setRating(paths,0)};
+  $("#insp-batch-edit").onclick=()=>{if(paths.length)editMeta(paths)};
+  $("#insp-batch-fav").onclick=()=>{
+    if(!paths.length)return;
+    pushUndo("批量收藏（"+paths.length+" 个文件）");
+    paths.forEach(p=>{meta(p).fav=true});
+    saveData();renderSidebar();paths.forEach(refreshCard);renderInspector();toast("已收藏 "+paths.length+" 个文件（可撤回）");
+  };
+  $("#insp-batch-all").onclick=()=>toggleSelectAll();
+  $("#insp-batch-clear").onclick=()=>{
+    selected.clear();
+    $$("#grid .sel-box").forEach(b=>b.checked=false);
+    $$("#grid .card.sel").forEach(c=>c.classList.remove("sel"));
+    updateBatchBar();
+  };
+  $("#insp-batch-del").onclick=()=>{if(paths.length)deleteFiles(paths)};
+}
+function renderInspectorBookmark(body,gen){
+  const b=detailBmId?data.bookmarks.find(x=>x.id===detailBmId):null;
+  if(!b){
+    body.innerHTML='<div class="insp-empty"><div class="big">👆</div>单击网址卡片选中查看详情<br>双击打开网站<br>方向键移动选中</div>';
+    return;
+  }
+  detailIdx=filtered.indexOf(b);
+  body.innerHTML=`
+    <div class="insp-preview" id="insp-preview" style="aspect-ratio:${clampRatio(b.coverRatio||16/9)}" title="双击打开网站"><span class="ph">🔖</span></div>
+    <div class="insp-name">${esc(b.title||b.url)}</div>
+    <div class="insp-path">${esc(b.url)}</div>
+    ${b.note?`<div class="insp-sec"><h3>说明</h3><div style="font-size:.9rem;line-height:1.8;color:var(--ink-soft)">${esc(b.note)}</div></div>`:""}
+    <div class="insp-sec"><h3>🏷️ 所在分类</h3>
+      <div class="insp-chips">${(b.cats||[]).length?(b.cats||[]).map(id=>`<span class="insp-chip cat">${esc(catPath(id)||catName(id))}</span>`).join(""):'<span class="insp-none">未分类</span>'}</div>
+    </div>
+    <div class="insp-sec"><h3># 标签</h3>
+      <div class="insp-chips">${(b.tags||[]).length?(b.tags||[]).map(t=>`<span class="insp-chip tag">#${esc(t)}</span>`).join(""):'<span class="insp-none">暂无标签</span>'}</div>
+    </div>
+    <div class="insp-sec"><h3>操作</h3>
+      <div class="insp-ops">
+        <button class="wide" id="insp-bm-open">🌐 打开网站（双击卡片也可以）</button>
+        <button id="insp-bm-fav">${b.fav?"⭐ 已收藏":"☆ 收藏"}</button>
+        <button id="insp-bm-edit">✏️ 编辑</button>
+        <button class="danger wide" id="insp-bm-del">🗑️ 删除收藏</button>
+      </div>
+    </div>`;
+  $("#insp-preview").ondblclick=()=>window.open(b.url,"_blank","noopener");
+  $("#insp-bm-open").onclick=()=>window.open(b.url,"_blank","noopener");
+  $("#insp-bm-fav").onclick=()=>{
+    pushUndo(b.fav?"取消收藏网址":"收藏网址");b.fav=!b.fav;
+    saveData();renderSidebar();applyFilter();
+  };
+  $("#insp-bm-edit").onclick=()=>editBookmark(b.id);
+  $("#insp-bm-del").onclick=async()=>{
+    if(!confirm("删除网址收藏「"+(b.title||b.url)+"」？\n可用顶栏「撤回」恢复（最多 20 步）。"))return;
+    const coverBak=await captureCover(b.cover);
+    pushUndo("删除网址收藏「"+(b.title||b.url)+"」",{restoreCovers:coverBak?[coverBak]:[]});
+    if(b.cover)try{await coversHandle.removeEntry(b.cover)}catch(e){}
+    data.bookmarks=data.bookmarks.filter(x=>x.id!==b.id);
+    saveData();renderSidebar();applyFilter();toast("网址收藏已删除（可撤回）");
+  };
+  if(b.cover&&coversHandle)(async()=>{
+    try{
+      const fh=await coversHandle.getFileHandle(b.cover);
+      const url=URL.createObjectURL(await fh.getFile());
+      if(gen!==detailGen){URL.revokeObjectURL(url);return}
+      detailUrls.push(url);
+      const box=$("#insp-preview");if(!box)return;
+      const img=document.createElement("img");img.alt=b.title||"";img.src=url;
+      box.appendChild(img);box.classList.add("has-img");
+    }catch(e){/* 封面缺失保留占位 */}
+  })();
+}
+/* 方向键移动选中（详情开启、非查看器/弹窗/预览、非输入框时） */
+document.addEventListener("keydown",e=>{
+  if(!detailOn||!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))return;
+  if($("#app").classList.contains("hidden"))return;
+  if(!$("#viewer").classList.contains("hidden"))return;
+  if(!$("#quick-preview").classList.contains("hidden"))return;
+  if($("#modal-root").innerHTML.trim())return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.target.matches&&e.target.matches("input,textarea,select,[contenteditable]"))return;
+  if(!filtered.length)return;
+  e.preventDefault();
+  const cols=Math.max(1,colCountFor($("#grid").clientWidth));
+  if(view.tab==="bookmarks"){
+    let idx=detailIdx>=0&&filtered[detailIdx]&&filtered[detailIdx].id===detailBmId?detailIdx:-1;
+    if(idx<0){selectDetailBm(0,{scroll:true});return}
+    const next=e.key==="ArrowLeft"?idx-1:e.key==="ArrowRight"?idx+1:e.key==="ArrowUp"?idx-cols:idx+cols;
+    if(next>=0&&next<filtered.length&&next!==idx)selectDetailBm(next,{scroll:true});
+    return;
+  }
+  let idx=detailIdx>=0&&filtered[detailIdx]&&filtered[detailIdx].path===detailPath?detailIdx:-1;
+  if(idx<0){selectDetail(0,{scroll:true});return}
+  let next=-1;
+  const item=vLayout[idx];
+  if(item&&vColsArr.length){
+    const colArr=vColsArr[item.col]||[],pos=colArr.findIndex(x=>x.idx===idx);
+    if(e.key==="ArrowUp"&&pos>0)next=colArr[pos-1].idx;
+    else if(e.key==="ArrowDown"&&pos>=0&&pos<colArr.length-1)next=colArr[pos+1].idx;
+    else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+      const tc=item.col+(e.key==="ArrowLeft"?-1:1),arr=vColsArr[tc];
+      if(arr&&arr.length){
+        const cy=item.y+item.h/2;let best=arr[0],bd=Infinity;
+        for(const x of arr){const d=Math.abs(x.y+x.h/2-cy);if(d<bd){bd=d;best=x}}
+        next=best.idx;
+      }
+    }
+  }
+  if(next<0)next=e.key==="ArrowLeft"?idx-1:e.key==="ArrowRight"?idx+1:e.key==="ArrowUp"?idx-cols:idx+cols;
+  if(next>=0&&next<filtered.length&&next!==idx)selectDetail(next,{scroll:true});
+});
+$("#btn-detail").onclick=()=>setDetailOn(!detailOn);
+$("#insp-close").onclick=()=>setDetailOn(false);
+setDetailOn(detailOn,true);
 
 /* ---------- 导入文件（按钮选择 + 拖拽共用） ---------- */
 function importDestText(){
@@ -3048,7 +3493,7 @@ function setRating(paths,val){
   pushUndoIfChanged((paths.length>1?"批量评分 ":"评分 ")+(val?val+" 星":"清除星级")+"（"+changed+" 个文件）",_snap);
   saveData();
   if(view.rating!==0&&$("#viewer").classList.contains("hidden")&&$("#quick-preview").classList.contains("hidden"))applyFilter();
-  else paths.forEach(p=>{if($(`#grid .card[data-path="${CSS.escape(p)}"]`))refreshCard(p)});
+  else{paths.forEach(p=>{if($(`#grid .card[data-path="${CSS.escape(p)}"]`))refreshCard(p)});renderInspector()}
   if(viewerIdx>=0&&filtered[viewerIdx]&&paths.includes(filtered[viewerIdx].path))renderViewerRating();
   toast(val?"已评 "+val+" 星（"+changed+" 个文件，可撤回）":"已清除星级（"+changed+" 个文件，可撤回）");
 }
@@ -3121,6 +3566,7 @@ document.addEventListener("keydown",e=>{
   if($("#modal-root").innerHTML.trim())return;
   if(e.target.matches&&e.target.matches("input,textarea,select,[contenteditable],button"))return;
   let idx=hoverIdx>=0&&filtered[hoverIdx]?hoverIdx:-1;
+  if(idx<0&&detailOn&&detailIdx>=0&&filtered[detailIdx]&&filtered[detailIdx].path===detailPath)idx=detailIdx;
   if(idx<0&&selected.size)idx=filtered.findIndex(f=>selected.has(f.path));
   if(idx<0)return;
   e.preventDefault();if(!e.repeat)openQuickPreview(idx);
@@ -3134,6 +3580,7 @@ function openShortcuts(){
   <div class="keys-grid">
     <div><h3>浏览</h3>
       ${row("空格","悬停/选中卡片快速预览（再按关闭，←→ 切换）")}
+      ${row("ℹ️ 详情","顶栏开关侧边栏：单击选中看详情，双击打开，方向键移动选中")}
       ${row("1 – 5","评分（查看器/预览里，0 清除；可自动下一张）")}
       ${row("Ctrl + A","多选模式全选 / 取消全选")}
       ${row("Ctrl + 拖拽","多选框选时取消框内选择")}
@@ -4122,6 +4569,7 @@ $$("#type-filter button").forEach(b=>b.onclick=()=>{view.type=b.dataset.type;ren
 $("#btn-rescan").onclick=()=>scan();
 $("#btn-menu").onclick=()=>$("#sidebar").classList.toggle("open");
 function lockApp(hint){
+  clearInspectorForLock();
   aiStopForLock(); // 锁定即停 AI 分析并保存已完成部分，清空内存中的 AI 索引/分数
   closeQuickPreview();
   if(viewerVideoEl)try{viewerVideoEl.pause()}catch(e){}
