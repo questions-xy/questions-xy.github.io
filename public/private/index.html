@@ -3634,7 +3634,8 @@ document.addEventListener("keydown",e=>{
 /* =====================================================================
    AI 模块：人脸分组 + 中文语义搜索（全部本地运行，模型点击才懒加载）
    - 语义：jinaai/jina-clip-v2（Transformers.js AutoModel+AutoProcessor，1024 维 l2norm 全量不截断，512 输入）
-     加载梯队：WebGPU fp16（约1.65GB，效果优先）→ WebGPU q4f16（约821MB）→ WebGPU q8（约834MB）→ WASM q8。
+     加载梯队：WebGPU fp16（约1.65GB，效果优先）→ WebGPU q4f16（约821MB）→ WebGPU fp32（约3.3GB）→ WASM q8。
+     WebGPU q8 不在梯队：8bit MatMulNBits 在 WebGPU 不支持，必然失败。请求 adapter 用 high-performance 并显示实际 GPU。
      每级加载后双塔预热推理，失败记录原因自动降级；已下载走浏览器缓存。分析输入用 720 高清图/视频帧（无则缩略图），
      语义向量按 4 张一批推理（失败回退逐张）；旧模型向量检测到自动作废（人脸保留），需重新全量分析。
    - 人脸：@vladmandic/face-api（tinyFaceDetector + landmark68 + recognition，约 6.5MB）
@@ -3658,10 +3659,10 @@ let aiClip=null,aiFaceReady=false,aiClipLoading=null,aiFaceLoading=null,aiModels
 const AI_CLIP_ATTEMPTS=[
   {device:"webgpu",dtype:"fp16",label:"WebGPU fp16",size:"约1.65GB"},
   {device:"webgpu",dtype:"q4f16",label:"WebGPU q4f16",size:"约821MB"},
-  {device:"webgpu",dtype:"q8",label:"WebGPU q8",size:"约834MB"},
+  {device:"webgpu",dtype:"fp32",label:"WebGPU fp32",size:"约3.3GB"},
   {device:"wasm",dtype:"q8",label:"WASM q8",size:"约834MB"},
 ];
-let aiClipAttemptIdx=-1,aiClipFailures=[];
+let aiClipAttemptIdx=-1,aiClipFailures=[],aiGpuInfo=null;
 let aiRunning=false,aiPaused=false,aiGen=0,aiProgress={done:0,total:0,failed:0};
 let aiPersonReps=new Map(),aiCoverCache=new Map(),aiLastSidebarRender=0,aiPersonSeq=0;
 const aiSleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -3671,7 +3672,7 @@ const aiItemDone=(f,item)=>!!(item&&item.size===f.size&&item.mtime===f.mtime&&!i
 function aiEligibleCount(){let n=0;for(const f of files.values())if(aiEligible(f))n++;return n}
 function aiAnalyzedCount(){let n=0;for(const f of files.values()){if(!aiEligible(f))continue;const it=aiIndex.items[f.path];if(it&&Array.isArray(it.clip)&&it.clip.length===AI_CLIP_DIM)n++}return n}
 function aiTodoList(){return [...files.values()].filter(f=>aiEligible(f)&&!aiItemDone(f,aiIndex.items[f.path])).sort((a,b)=>b.mtime-a.mtime)}
-function aiSetState(t){const el=$("#ai-state");if(el)el.textContent=t||""}
+function aiSetState(t){const el=$("#ai-state");if(el){el.textContent=t||"";el.title=t||""}}
 function aiUpdateButton(){
   const btn=$("#btn-ai");if(!btn)return;
   if(aiRunning)btn.textContent=aiPaused?"▶ 继续AI "+aiProgress.done+"/"+aiProgress.total:"⏸ 暂停AI "+aiProgress.done+"/"+aiProgress.total;
@@ -4156,7 +4157,7 @@ function aiConfirmLoad(opts){
     <div class="ai-note" style="font-size:.92rem;color:var(--ink-soft)">
     首次使用需要联网下载本地 AI 模型，之后浏览器缓存，不用重复下载：
     <ul style="margin:8px 0;padding-left:20px;line-height:2">
-      ${needClip?"<li>语义模型 jina-clip-v2（WebGPU fp16，效果优先）约 <b>1.65GB</b>；显卡不支持时自动降级 q4f16/q8（约 820MB），可能另下其他版本（已下载的走缓存不重复下）</li>":""}
+      ${needClip?"<li>语义模型 jina-clip-v2（WebGPU fp16，效果优先）约 <b>1.65GB</b>；显卡不支持时自动降级 q4f16（约 820MB）/fp32（约 3.3GB），可能另下其他版本（已下载的走缓存不重复下）</li>":""}
       ${needFace?"<li>人脸识别模型约 <b>6.5MB</b></li>":""}
     </ul>
     模型只在你这台电脑本地运行（优先用显卡 WebGPU，没有则用 WASM、会较慢），<b>图片/视频不会上传</b>。
@@ -4177,35 +4178,81 @@ function aiProgressCallback(label){
     }else if(e.status==="ready"||e.status==="done")aiSetState(label+"模型文件就绪…");
   };
 }
+async function aiProbeGpu(lib){
+  // 双显卡笔记本：明确请求高性能独显，并把实际拿到的 GPU 显示出来（浏览器可能仍给核显，需用户在系统图形设置里指定）
+  aiGpuInfo={ok:false,desc:"无 WebGPU",shaderF16:false};
+  try{
+    if(!navigator.gpu)return aiGpuInfo;
+    const adapter=await navigator.gpu.requestAdapter({powerPreference:"high-performance"});
+    if(!adapter){aiGpuInfo.desc="requestAdapter 返回空";return aiGpuInfo}
+    const info=adapter.info||{};
+    const name=[info.vendor,info.architecture,info.device,info.description].filter(Boolean).join(" / ")||"未知 GPU";
+    aiGpuInfo={ok:true,desc:name,shaderF16:!!(adapter.features&&adapter.features.has("shader-f16")),
+      maxBufferMB:adapter.limits?Math.round(adapter.limits.maxBufferSize/1048576):0,
+      maxStorageMB:adapter.limits?Math.round(adapter.limits.maxStorageBufferBindingSize/1048576):0};
+    // 让 ONNX Runtime 也用这块 adapter（须在首个 WebGPU session 创建前设置）
+    try{
+      const wg=lib&&lib.env&&lib.env.backends&&lib.env.backends.onnx&&lib.env.backends.onnx.webgpu;
+      if(wg){wg.powerPreference="high-performance";try{wg.adapter=adapter}catch(e){}}
+    }catch(e){}
+  }catch(e){aiGpuInfo.desc="探测失败："+(e&&e.message||e)}
+  return aiGpuInfo;
+}
+function aiGpuSuffix(){return aiGpuInfo?(" · GPU: "+aiGpuInfo.desc+(aiGpuInfo.ok?(" · shader-f16:"+(aiGpuInfo.shaderF16?"有":"无")):"")):""}
+function aiShowDiag(title){
+  const lines=[title,"","浏览器: "+navigator.userAgent,
+    "GPU: "+(aiGpuInfo?aiGpuInfo.desc:"未探测"),
+    "shader-f16: "+(aiGpuInfo?(aiGpuInfo.shaderF16?"支持":"不支持"):"?"),
+    "maxBufferSize: "+(aiGpuInfo&&aiGpuInfo.maxBufferMB?aiGpuInfo.maxBufferMB+"MB":"?"),
+    "maxStorageBufferBindingSize: "+(aiGpuInfo&&aiGpuInfo.maxStorageMB?aiGpuInfo.maxStorageMB+"MB":"?"),
+    "当前后端: "+(aiClip?aiClip.backend:"无"),"","各梯队失败原因（原文）:",
+    ...(aiClipFailures.length?aiClipFailures:["（无）"]),"",
+    "提示: 若 GPU 显示核显而非独显，去 Windows 设置→系统→屏幕→图形，把浏览器设为「高性能」后重启浏览器再试。"];
+  const text=lines.join("\n");
+  openModal(`<h2>🩺 AI 模型诊断</h2>
+    <textarea id="ai-diag-text" readonly style="width:100%;height:300px;font-size:.8rem;line-height:1.6;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--paper-soft);color:var(--ink)">${esc(text)}</textarea>
+    <div class="modal-ops"><button class="btn ghost" id="ai-diag-copy">复制诊断信息</button><button class="btn" id="ai-diag-ok">知道了</button></div>`,true);
+  $("#ai-diag-ok").onclick=closeModal;
+  $("#ai-diag-copy").onclick=async()=>{try{await navigator.clipboard.writeText(text);toast("诊断信息已复制")}catch(e){$("#ai-diag-text").select();document.execCommand("copy");toast("诊断信息已复制")}};
+}
 async function aiClipWarmup(lib,model,tokenizer){
-  // 双塔预热：加载成功不等于推理可用（q8 在 WebGPU 就是推理时才挂），先真跑一次再认定该后端
-  const text=tokenizer(["照片"],{padding:true,truncation:true});
-  const pixel={pixel_values:new lib.Tensor("float32",new Float32Array(3*512*512),[1,3,512,512])};
-  const out=await model({...text,...pixel});
-  if(!aiTensorVec(out,["l2norm_image_embeddings","image_embeddings"])||!aiTensorVec(out,["l2norm_text_embeddings","text_embeddings"]))
-    throw new Error("预热推理输出无 "+AI_CLIP_DIM+" 维 embedding（键："+Object.keys(out||{}).join(",")+"）");
+  // 分塔预热（batch=1）：定位是文本塔还是图像塔失败；加载成功不等于推理可用
+  try{
+    const text=tokenizer(["照片"],{padding:true,truncation:true});
+    const out=await model(text);
+    if(!aiTensorVec(out,["l2norm_text_embeddings","text_embeddings"]))
+      throw new Error("输出无 "+AI_CLIP_DIM+" 维 text embedding（键："+Object.keys(out||{}).join(",")+"）");
+  }catch(e){throw new Error("文本塔预热失败: "+(e&&e.message||e))}
+  try{
+    const pixel={pixel_values:new lib.Tensor("float32",new Float32Array(3*512*512),[1,3,512,512])};
+    const out=await model(pixel);
+    if(!aiTensorVec(out,["l2norm_image_embeddings","image_embeddings"]))
+      throw new Error("输出无 "+AI_CLIP_DIM+" 维 image embedding（键："+Object.keys(out||{}).join(",")+"）");
+  }catch(e){throw new Error("图像塔预热失败: "+(e&&e.message||e))}
 }
 async function aiClipTryFrom(lib,tokenizer,processor,startIdx){
   const progress=aiProgressCallback("语义");
-  let gpuOk=false;
-  try{gpuOk=!!(navigator.gpu&&await navigator.gpu.requestAdapter())}catch(e){}
+  if(!aiGpuInfo)await aiProbeGpu(lib);
+  const gpuOk=!!(aiGpuInfo&&aiGpuInfo.ok);
   for(let i=startIdx;i<AI_CLIP_ATTEMPTS.length;i++){
     const a=AI_CLIP_ATTEMPTS[i];
     if(a.device==="webgpu"&&!gpuOk){aiClipFailures.push(a.label+"：无可用 WebGPU");continue}
     let model=null;
     try{
       aiSetState("加载语义模型（"+a.label+"，"+a.size+"）…");
-      model=await lib.AutoModel.from_pretrained(AI_CLIP_ID,{dtype:a.dtype,device:a.device,progress_callback:progress});
+      model=await lib.AutoModel.from_pretrained(AI_CLIP_ID,{dtype:a.dtype,device:a.device,progress_callback:progress,
+        session_options:{graphOptimizationLevel:"all",extra:{session:{disable_cpu_ep_fallback:"0"}}}});
       aiSetState("语义模型预热推理（"+a.label+"）…");
       await aiClipWarmup(lib,model,tokenizer);
       aiClipAttemptIdx=i;
       return {lib,model,tokenizer,processor,device:a.device,dtype:a.dtype,backend:a.label,imageMode:"",textMode:"",dummyText:null,dummyImage:null};
     }catch(e){
-      const reason=(e&&e.message||String(e)).slice(0,200);
+      const reason=(e&&e.message||String(e));
       aiClipFailures.push(a.label+"："+reason);
       console.warn("语义模型 "+a.label+" 失败，尝试下一级",e);
       try{model&&model.dispose&&await model.dispose()}catch(_){}
       if(i<AI_CLIP_ATTEMPTS.length-1)toast(a.label+" 不可用，降级 "+AI_CLIP_ATTEMPTS[i+1].label+"…",5000);
+      if(AI_CLIP_ATTEMPTS[i+1]&&AI_CLIP_ATTEMPTS[i+1].device==="wasm")setTimeout(()=>aiShowDiag("显卡后端全部失败，已降级 CPU（WASM，较慢）。把下面信息复制发给 Muse 定位："),800);
     }
   }
   throw new Error("所有后端均失败："+aiClipFailures.join("；"));
@@ -4219,25 +4266,28 @@ function aiLoadClip(){
       aiSetState("加载语义模型库…");
       const lib=await import(AI_TRANSFORMERS_URL);
       try{lib.env.allowLocalModels=false;lib.env.useBrowserCache=true}catch(e){}
+      await aiProbeGpu(lib);
+      aiSetState("GPU: "+aiGpuInfo.desc+" · shader-f16:"+(aiGpuInfo.shaderF16?"有":"无"));
       const progress=aiProgressCallback("语义");
       aiSetState("下载语义分词器…");
       const tokenizer=await lib.AutoTokenizer.from_pretrained(AI_CLIP_ID,{progress_callback:progress});
       const processor=await lib.AutoProcessor.from_pretrained(AI_CLIP_ID,{progress_callback:progress});
       aiClipFailures=[];
       aiClip=await aiClipTryFrom(lib,tokenizer,processor,0);
-      aiSetState("语义模型就绪（"+aiClip.backend+"）");
-      if(aiClipFailures.length)toast("语义模型已就绪："+aiClip.backend+"（此前失败："+aiClipFailures.join("；")+"）",7000);
+      aiSetState("语义模型就绪（"+aiClip.backend+"）"+aiGpuSuffix());
+
       return aiClip;
     }catch(e){
       aiSetState("⚠️ 语义模型加载失败");
-      toast("语义模型下载/加载失败："+(e&&e.message||e)+"。现有浏览功能不受影响，检查网络后可重试。",8000);
+      aiShowDiag("语义模型所有后端均失败。把下面信息复制发给 Muse 定位：");
+      toast("语义模型下载/加载失败，诊断弹窗已打开。现有浏览功能不受影响。",8000);
       throw e;
     }finally{aiModelsLoading=false;aiClipLoading=null;aiUpdateButton()}
   })();
   return aiClipLoading;
 }
 async function aiClipFallbackWasm(){
-  // 运行时推理失败：从当前梯队下一级继续试（WebGPU fp16→q4f16→q8→WASM q8），不再直跳 WASM
+  // 运行时推理失败：从当前梯队下一级继续试（WebGPU fp16→q4f16→fp32→WASM q8）
   if(!aiClip||aiClipAttemptIdx>=AI_CLIP_ATTEMPTS.length-1)return false;
   const {lib,tokenizer,processor,backend}=aiClip;
   aiClipFailures.push(backend+"：运行时推理失败");
