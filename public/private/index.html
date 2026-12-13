@@ -509,7 +509,8 @@ html[data-theme="dark"] ::-webkit-scrollbar-track{background:var(--paper-soft)}
     <div class="top-actions">
       <span class="save-state" id="sync-state"></span><span class="save-state" id="thumb-state"></span><span class="save-state" id="save-state"></span>
       <span class="save-state" id="ai-state"></span>
-      <button class="btn ghost small" id="btn-ai" title="本地AI：人脸分组 + 语义搜索（jina-clip-v2）。点击才下载模型（q4f16约821MB，浏览器缓存），只在本机运行">🤖 AI分析</button>
+      <button class="btn ghost small" id="btn-ai" title="本地AI：人脸分组 + 语义搜索（jina-clip-v2）。点击才下载模型（按显卡自动选版本，浏览器缓存），只在本机运行">🤖 AI分析</button>
+      <button class="btn ghost small" id="btn-ai-cache" title="删除浏览器里旧版本 AI 模型缓存（fp16/q4f16/fp32/q8 等不再用的变体），只删模型缓存，不动硬盘数据">🧹 清理模型缓存</button>
       <button class="btn ghost small" id="btn-undo" disabled title="撤回上一步数据操作（Ctrl+Z，最多 20 步；真删除硬盘文件不可撤回）">↩️ 撤回</button>
       <button class="btn ghost small" id="btn-info" title="显示文件名等信息">ℹ️ 显示信息</button>
       <button class="btn ghost small" id="btn-detail" title="详情侧边栏：单击卡片选中看详情，双击打开查看器，方向键移动选中">ℹ️ 详情</button>
@@ -3634,7 +3635,10 @@ document.addEventListener("keydown",e=>{
 /* =====================================================================
    AI 模块：人脸分组 + 中文语义搜索（全部本地运行，模型点击才懒加载）
    - 语义：jinaai/jina-clip-v2（Transformers.js AutoModel+AutoProcessor，1024 维 l2norm 全量不截断，512 输入）
-     加载梯队：WebGPU q4f16（约821MB，速度优先、效果损失小）→ WebGPU fp16（约1.65GB）→ WebGPU fp32（约3.3GB）→ WASM q8。实测 fp16 批4 约8张/分钟太慢，故 q4f16 优先。
+     加载梯队按 shader-f16 检测分流：fp16/q4f16 必须有 WebGPU shader-f16 特性，NVIDIA 独显在浏览器里默认没有、页面无法开启，
+     无此特性时试它们必然失败且白下载几 GB，故启动先检测 adapter.features.has("shader-f16")：
+       有 → WebGPU fp16（约1.65GB，效果优先）→ WebGPU q4 → WebGPU fp32（约3.3GB）→ WASM q8
+       无 → 直接 WebGPU q4（4bit 权重+fp32 计算，官方示例 dtype，不需要 shader-f16）→ WebGPU fp32 → WASM q8
      WebGPU q8 不在梯队：8bit MatMulNBits 在 WebGPU 不支持，必然失败。请求 adapter 用 high-performance 并显示实际 GPU。
      每级加载后预热推理（优先单塔直喂：图像只跑视觉塔、文本只跑文本塔，绕开 561M dummy 文本塔；不支持才双塔 dummy），失败记录原因自动降级；已下载走浏览器缓存。分析输入用 480 缩略图（模型内缩到 512，足够），
      语义向量按 16 张一批推理（失败自动对半拆批）；旧模型向量检测到自动作废（人脸保留），需重新全量分析。
@@ -3656,12 +3660,16 @@ let aiIndex={version:2,model:AI_CLIP_ID,items:{},people:{},labelVecs:{},updated:
 let aiIndexLoaded=false,aiIndexLoading=null,aiDirty=false,aiSaveChain=Promise.resolve();
 let aiSearchMode="name",aiScores=new Map(),aiScoresQuery="",aiTextCache=new Map(),aiSemanticSeq=0,aiSimilarScores=new Map();
 let aiClip=null,aiFaceReady=false,aiClipLoading=null,aiFaceLoading=null,aiModelsLoading=false;
-const AI_CLIP_ATTEMPTS=[
-  {device:"webgpu",dtype:"q4f16",label:"WebGPU q4f16",size:"约821MB"},
-  {device:"webgpu",dtype:"fp16",label:"WebGPU fp16",size:"约1.65GB"},
-  {device:"webgpu",dtype:"fp32",label:"WebGPU fp32",size:"约3.3GB"},
-  {device:"wasm",dtype:"q8",label:"WASM q8",size:"约834MB"},
-];
+function aiClipAttempts(){
+  // 必须在 aiProbeGpu 之后调用：按 shader-f16 有无决定梯队，避免无谓下载必然失败的 fp16/q4f16
+  const wasm={device:"wasm",dtype:"q8",label:"WASM q8",size:"约834MB"};
+  if(!aiGpuInfo||!aiGpuInfo.ok)return[wasm];
+  const q4={device:"webgpu",dtype:"q4",label:"WebGPU q4",size:"4bit量化版"};
+  const fp32={device:"webgpu",dtype:"fp32",label:"WebGPU fp32",size:"约3.3GB"};
+  if(aiGpuInfo.shaderF16)return[
+    {device:"webgpu",dtype:"fp16",label:"WebGPU fp16",size:"约1.65GB"},q4,fp32,wasm];
+  return[q4,fp32,wasm];
+}
 let aiClipAttemptIdx=-1,aiClipFailures=[],aiGpuInfo=null,aiClipDead=null;
 let aiRunning=false,aiPaused=false,aiGen=0,aiProgress={done:0,total:0,failed:0};
 let aiPersonReps=new Map(),aiCoverCache=new Map(),aiLastSidebarRender=0,aiPersonSeq=0;
@@ -4172,6 +4180,80 @@ document.addEventListener("click",e=>{
   $("#ai-card-remove").onclick=()=>apply("remove");
 });
 
+/* ---------- 模型缓存清理：只删 Cache Storage 里的旧模型变体，不动硬盘数据 ---------- */
+function aiCacheDtypeOf(url){
+  // 从文件名识别模型变体：model.onnx=fp32，model_fp16/q4f16/q4/q8/quantized.onnx(+_data 外部权重)
+  const base=decodeURIComponent(url.split("?")[0]).split("/").pop()||"";
+  const m=base.match(/_(fp16|q4f16|q4|q8|quantized|int8|uint8|bnb4)\.onnx(?:_data.*)?$/i);
+  if(m)return m[1].toLowerCase()==="quantized"?"q8":m[1].toLowerCase();
+  if(/\.onnx(?:_data.*)?$/i.test(base))return "fp32";
+  return null; // config/tokenizer 等共享文件，无变体之分
+}
+async function aiScanModelCache(){
+  if(!window.caches)throw new Error("当前浏览器不支持 Cache Storage");
+  if(!aiGpuInfo)await aiProbeGpu();
+  // 当前使用版本：已加载的后端优先，否则按梯队首选（无 shader-f16 时即 q4）
+  const keepDtype=aiClip?aiClip.dtype:((aiClipAttempts()[0]||{}).dtype||"q4");
+  const entries=[];
+  for(const cacheName of await caches.keys()){
+    const cache=await caches.open(cacheName);
+    for(const req of await cache.keys()){
+      const url=req.url;
+      const isFace=/face-api/i.test(url),isClip=/jina-clip-v2/i.test(url),isOldClip=/chinese-clip/i.test(url);
+      const isModelFile=isFace||isClip||isOldClip||(/huggingface\.co\//i.test(url)&&/\/resolve\//i.test(url));
+      if(!isModelFile)continue; // 只碰模型文件，其他缓存一概不动
+      const dtype=aiCacheDtypeOf(url);
+      let keep,group;
+      if(isFace){keep=true;group="人脸模型（当前使用，保留）"}
+      else if(isClip&&!dtype){keep=true;group="jina-clip-v2 配置/分词器（共享，保留）"}
+      else if(isClip&&dtype===keepDtype){keep=true;group="jina-clip-v2 "+dtype+" 版（当前使用，保留）"}
+      else if(isClip){keep=false;group="jina-clip-v2 "+dtype+" 版（旧变体，可删）"}
+      else if(isOldClip){keep=false;group="旧语义模型 Chinese-CLIP"+(dtype?" "+dtype+" 版":"")+"（可删）"}
+      else{keep=false;group="其他旧模型缓存"+(dtype?"（"+dtype+"）":"")+"（可删）"}
+      let size=null;
+      try{const res=await cache.match(req);const len=res&&res.headers.get("content-length");if(len&&isFinite(+len))size=+len}catch(e){}
+      entries.push({cacheName,cache,req,url,file:decodeURIComponent(url.split("?")[0]).split("/").pop()||url,dtype,keep,group,size});
+    }
+  }
+  return {keepDtype,entries};
+}
+async function aiOpenCacheClean(){
+  if(aiRunning||aiModelsLoading){toast("AI 正在运行/加载模型，先暂停再清理模型缓存",5000);return}
+  openModal(`<h2>🧹 清理模型缓存</h2><div style="font-size:.92rem;color:var(--ink-soft)">正在扫描浏览器模型缓存…</div>`,true);
+  let scan;
+  try{scan=await aiScanModelCache()}catch(e){closeModal();toast("扫描模型缓存失败："+(e&&e.message||e),6000);return}
+  const {keepDtype,entries}=scan;
+  const del=entries.filter(e=>!e.keep),keep=entries.filter(e=>e.keep);
+  const sum=list=>list.reduce((a,e)=>a+(e.size||0),0);
+  const unknown=list=>list.filter(e=>e.size==null).length;
+  const sizeTxt=list=>{const u=unknown(list);return (sum(list)?fmtSize(sum(list)):"大小未知")+(u?"（"+u+" 个条目无大小信息）":"")};
+  const row=e=>`<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px dashed var(--line);font-size:.86rem">
+      <span style="flex:none;padding:1px 8px;border-radius:999px;${e.keep?"background:#e3f2e7;color:#2e7d4f":"background:#fde8ef;color:#c2437a"}">${e.keep?"保留":"可删"}</span>
+      <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(e.url)}">${esc(e.group)} · ${esc(e.file)}</span>
+      <span style="flex:none;color:var(--ink-soft)">${e.size==null?"大小未知":fmtSize(e.size)}</span></div>`;
+  openModal(`<h2>🧹 清理模型缓存</h2>
+    <div style="font-size:.92rem;color:var(--ink-soft);line-height:1.8">
+      当前使用版本：<b>jina-clip-v2 ${esc(keepDtype)} 版</b>${aiClip?"（已加载后端）":"（按显卡自动选择）"}，它和人脸模型、共享配置会保留。<br>
+      可删旧变体 <b>${del.length} 个条目 · ${sizeTxt(del)}</b>；保留 ${keep.length} 个条目 · ${sizeTxt(keep)}。<br>
+      <b>只删浏览器里的模型缓存，不动硬盘数据</b>：秘密空间的媒体、分类、AI 分析结果（ai-index.json）都不受影响。删掉的旧版本以后若降级需要，会重新下载。
+    </div>
+    <div style="max-height:320px;overflow-y:auto;margin-top:10px;padding-right:4px">
+      ${entries.length?[...del,...keep].map(row).join(""):'<div style="font-size:.9rem;color:var(--ink-faint);padding:8px 0">没有找到模型缓存条目。</div>'}
+    </div>
+    <div class="modal-ops"><button class="btn ghost" id="ai-cache-cancel">取消</button><button class="btn" id="ai-cache-ok" ${del.length?"":"disabled"}>删除旧缓存（${del.length} 个）</button></div>`,true);
+  $("#ai-cache-cancel").onclick=closeModal;
+  const ok=$("#ai-cache-ok");
+  if(ok)ok.onclick=async()=>{
+    ok.disabled=true;ok.textContent="删除中…";
+    let done=0,failed=0,freed=0;
+    for(const e of del){
+      try{if(await e.cache.delete(e.req)){done++;freed+=e.size||0}else failed++}catch(err){failed++}
+    }
+    closeModal();
+    toast("已删除 "+done+" 个旧模型缓存条目"+(freed?"，释放约 "+fmtSize(freed):"")+(failed?"；"+failed+" 个删除失败":"")+"。硬盘数据未动。",7000);
+  };
+}
+
 /* ---------- 模型加载（懒加载 + 下载确认 + 进度） ---------- */
 function aiConfirmLoad(opts){
   const needClip=!aiClip,needFace=opts.needFace&&!aiFaceReady;
@@ -4180,7 +4262,7 @@ function aiConfirmLoad(opts){
     <div class="ai-note" style="font-size:.92rem;color:var(--ink-soft)">
     首次使用需要联网下载本地 AI 模型，之后浏览器缓存，不用重复下载：
     <ul style="margin:8px 0;padding-left:20px;line-height:2">
-      ${needClip?"<li>语义模型 jina-clip-v2（WebGPU q4f16，速度优先）约 <b>821MB</b>；不支持时自动降级 fp16（约 1.65GB）/fp32（约 3.3GB），可能另下其他版本（已下载的走缓存不重复下）</li>":""}
+      ${needClip?"<li>语义模型 jina-clip-v2：启动时自动检测显卡的 shader-f16 特性——有则用 fp16 版（约 1.65GB），没有则跳过它直接用 q4 量化版（不白下载）；失败自动降级 fp32（约 3.3GB）/WASM，已下载的走缓存不重复下</li>":""}
       ${needFace?"<li>人脸识别模型约 <b>6.5MB</b></li>":""}
     </ul>
     模型只在你这台电脑本地运行（优先用显卡 WebGPU，没有则用 WASM、会较慢），<b>图片/视频不会上传</b>。
@@ -4281,8 +4363,9 @@ async function aiDisposeModel(model){
 async function aiClipTryFrom(lib,tokenizer,processor,startIdx){
   if(!aiGpuInfo)await aiProbeGpu(lib);
   const gpuOk=!!(aiGpuInfo&&aiGpuInfo.ok);
-  for(let i=startIdx;i<AI_CLIP_ATTEMPTS.length;i++){
-    const a=AI_CLIP_ATTEMPTS[i];
+  const attempts=aiClipAttempts();
+  for(let i=startIdx;i<attempts.length;i++){
+    const a=attempts[i];
     if(a.device==="webgpu"&&!gpuOk){aiClipFailures.push(a.label+"：无可用 WebGPU");continue}
     let model=null;
     try{
@@ -4302,8 +4385,8 @@ async function aiClipTryFrom(lib,tokenizer,processor,startIdx){
       const line=a.label+"："+reason;if(!aiClipFailures.includes(line))aiClipFailures.push(line);
       console.warn("语义模型 "+a.label+" 失败，尝试下一级",e);
       await aiDisposeModel(model);model=null;
-      if(i<AI_CLIP_ATTEMPTS.length-1)toast(a.label+" 不可用，降级 "+AI_CLIP_ATTEMPTS[i+1].label+"…",5000);
-      if(AI_CLIP_ATTEMPTS[i+1]&&AI_CLIP_ATTEMPTS[i+1].device==="wasm")setTimeout(()=>aiShowDiag("显卡后端全部失败，已降级 CPU（WASM，较慢）。把下面信息复制发给 Muse 定位："),800);
+      if(i<attempts.length-1)toast(a.label+" 不可用，降级 "+attempts[i+1].label+"…",5000);
+      if(attempts[i+1]&&attempts[i+1].device==="wasm")setTimeout(()=>aiShowDiag("显卡后端全部失败，已降级 CPU（WASM，较慢）。把下面信息复制发给 Muse 定位："),800);
     }
   }
   throw new Error("所有后端均失败："+aiClipFailures.join("；"));
@@ -4343,15 +4426,15 @@ function aiLoadClip(){
   return aiClipLoading;
 }
 async function aiClipFallbackWasm(){
-  // 运行时推理失败：从当前梯队下一级继续试（WebGPU q4f16→fp16→fp32→WASM q8）
-  if(!aiClip||aiClipAttemptIdx>=AI_CLIP_ATTEMPTS.length-1)return false;
+  // 运行时推理失败：从当前梯队下一级继续试（梯队由 aiClipAttempts 按 shader-f16 决定）
+  if(!aiClip||aiClipAttemptIdx>=aiClipAttempts().length-1)return false;
   const {lib,tokenizer,processor,backend}=aiClip;
   aiClipFailures.push(backend+"：运行时推理失败");
   try{
     toast(backend+" 推理失败，语义模型降级重试…",6000);
     await aiDisposeModel(aiClip.model);aiClip=null;
     aiClip=await aiClipTryFrom(lib,tokenizer,processor,aiClipAttemptIdx+1);
-    aiSetState("语义模型就绪（"+aiClip.backend+"）");
+    aiSetState("语义模型就绪（"+aiClip.backend+"）"+aiGpuSuffix());
     return true;
   }catch(e){aiClipDead=e;aiClip=null;toast("语义模型降级也失败，已停止重试（诊断弹窗可复制报错）",8000);aiShowDiag("语义模型运行时降级全部失败：");return false}
 }
@@ -4622,7 +4705,7 @@ async function aiRunAnalysis(todo){
     {const mins=(Date.now()-runStart-pausedMs)/60000,rate=mins>0.05?aiProgress.done/mins:0;
      const eta=rate>0?(aiProgress.total-aiProgress.done)/rate:0;
      const etaTxt=eta>=90?Math.floor(eta/60)+"小时"+Math.round(eta%60)+"分":Math.ceil(eta)+"分钟";
-     aiSetState("AI分析 "+aiProgress.done+"/"+aiProgress.total+(aiProgress.failed?"（失败/部分 "+aiProgress.failed+"）":"")+" · "+(aiClip?aiClip.backend:"无语义模型")+(rate?" · "+rate.toFixed(1)+"张/分钟 · 预计还需"+etaTxt:""));}
+     aiSetState("AI分析 "+aiProgress.done+"/"+aiProgress.total+(aiProgress.failed?"（失败/部分 "+aiProgress.failed+"）":"")+" · "+(aiClip?aiClip.backend:"无语义模型")+(rate?" · "+rate.toFixed(1)+"张/分钟 · 预计还需"+etaTxt:"")+aiGpuSuffix());}
     aiUpdateButton();
     if(sinceSave>=200||Date.now()-lastSaveAt>60000){ // 索引 JSON 随进度变大，全量 stringify+写盘不能太频
       sinceSave=0;lastSaveAt=Date.now();
@@ -4721,6 +4804,7 @@ async function aiSemanticSearch(rawQ){
 
 /* ---------- AI 顶栏/搜索绑定 ---------- */
 $("#btn-ai").onclick=aiStartAnalysis;
+$("#btn-ai-cache").onclick=aiOpenCacheClean;
 $("#search-mode-name").onclick=()=>aiSetSearchMode("name");
 $("#search-mode-semantic").onclick=()=>aiSetSearchMode("semantic");
 $("#search").addEventListener("keydown",e=>{
