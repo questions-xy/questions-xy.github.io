@@ -141,6 +141,16 @@ body.drag-selecting{user-select:none;-webkit-user-select:none;cursor:crosshair}
 body.drag-selecting .card{cursor:crosshair}
 .drag-rect{position:fixed;z-index:80;border:1.5px solid var(--pink-deep);background:rgba(244,154,193,.22);border-radius:6px;pointer-events:none}
 .card.drag-sel{outline:3px solid var(--pink);outline-offset:-3px}
+.card[draggable="true"]{cursor:grab}
+.card.card-dragging{opacity:.45}
+.thumb img{-webkit-user-drag:none}
+.side-item.card-drop-target{background:var(--pink-soft);outline:2px dashed var(--pink-deep);outline-offset:-2px;color:var(--pink-deep);font-weight:700}
+.card-drop-hint{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:90;background:var(--pink-deep);color:#fff;border-radius:999px;padding:9px 22px;font-weight:700;font-size:.9rem;box-shadow:var(--shadow);pointer-events:none;max-width:calc(100vw - 32px);text-align:center}
+.size-slider{display:flex;align-items:center;gap:6px;font-size:.86rem;color:var(--ink-soft);white-space:nowrap}
+.size-slider input[type=range]{width:110px;accent-color:var(--pink-deep);cursor:pointer}
+.watch-progress{position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(28,32,46,.35);z-index:2;pointer-events:none}
+.watch-progress i{display:block;height:100%;background:var(--pink-deep);border-radius:0 999px 999px 0}
+.watched-badge{position:absolute;left:8px;bottom:10px;z-index:2;background:rgba(28,32,46,.55);color:#fff;font-size:.7rem;font-weight:700;border-radius:999px;padding:1px 9px;pointer-events:none}
 .multi-hint{font-size:.82rem;color:var(--pink-deep);background:var(--pink-soft);border-radius:999px;padding:4px 14px;font-weight:700}
 .card-body{padding:10px 12px 12px}
 .card-name{font-weight:700;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -291,6 +301,7 @@ body.drag-selecting .card{cursor:crosshair}
           <button data-type="video">🎬 视频<span class="n"></span></button>
         </div>
         <span style="flex:1"></span>
+        <label class="size-slider" title="调整卡片大小">卡片 <span aria-hidden="true">▦</span><input type="range" id="card-size" min="170" max="440" step="10" value="290"><span aria-hidden="true" style="font-size:1.05rem">▦</span></label>
         <button class="btn ghost small" id="btn-shuffle" title="打乱当前筛选范围的顺序，再点恢复原排序">🔀 随机</button>
         <label style="font-size:.86rem;color:var(--ink-soft)">排序
           <select id="sort"><option value="mtime">修改时间</option><option value="name">文件名</option><option value="size">大小</option></select>
@@ -326,6 +337,7 @@ body.drag-selecting .card{cursor:crosshair}
   </div>
 </div>
 
+<div class="card-drop-hint hidden" id="card-drop-hint"></div>
 <div class="drop-overlay hidden" id="drop-overlay"><div class="drop-box">📥 松手导入图片 / 视频<small id="drop-dest"></small></div></div>
 <div id="modal-root"></div>
 <div class="toast hidden" id="toast"></div>
@@ -406,10 +418,13 @@ function saveData(immediate){
 const UNDO_MAX=20;
 let undoStack=[]; // {label,snap,restoreCovers:[{name,blob}],removeCovers:[name]}
 const deletedPaths=new Set(); // 本次会话真删除过的文件：撤回旧快照时不复活其分类记录
+const VOLATILE_META=["lastViewed","vt","vdur","vdone","importedAt"]; // 观看/进度/导入时间不入撤回快照
 function snapshotData(){
   if(!data)return null;
   const {password,...rest}=data; // 密码不入快照，撤回不影响密码
-  return JSON.parse(JSON.stringify(rest));
+  const snap=JSON.parse(JSON.stringify(rest));
+  Object.values(snap.mediaMeta||{}).forEach(m=>VOLATILE_META.forEach(k=>delete m[k]));
+  return snap;
 }
 function updateUndoBtn(){
   const btn=$("#btn-undo");if(!btn)return;
@@ -448,7 +463,10 @@ async function undoLast(){
       coverCache.delete(name);
     }
     const password=data?data.password:null;
+    const volatile={};
+    Object.entries(data.mediaMeta||{}).forEach(([p,m])=>{const v={};VOLATILE_META.forEach(k=>{if(m[k]!==undefined)v[k]=m[k]});if(Object.keys(v).length)volatile[p]=v});
     data={...JSON.parse(JSON.stringify(entry.snap)),password};
+    Object.entries(volatile).forEach(([p,v])=>{if(data.mediaMeta[p])Object.assign(data.mediaMeta[p],v)});
     data.categories??=[];data.mediaMeta??={};data.bookmarks??=[];
     for(const p of deletedPaths)if(!files.has(p))delete data.mediaMeta[p];
     /* 快照可能早于扫描重匹配：路径对不上的记录按 文件名+大小 找回新路径 */
@@ -665,6 +683,7 @@ function applyFilter(){
       const m=peekMeta(f.path);
       if(view.kind==="fav"&&!m.fav)return false;
       if(view.kind==="uncat"&&(m.cats||[]).length)return false;
+      if(view.kind==="recent-view"&&!m.lastViewed)return false;
       if(view.kind==="folder"&&!(f.dir===view.folder||f.dir.startsWith(view.folder+"/")))return false;
       if(view.kind==="cat"&&!(m.cats||[]).some(id=>catDescendants(view.cat).has(id)))return false;
       if(view.kind==="tag"&&!(m.tags||[]).includes(view.tag))return false;
@@ -678,6 +697,8 @@ function applyFilter(){
     const s=$("#sort").value;
     if(shuffleOn){for(const f of filtered)if(!shuffleRank.has(f.path))shuffleRank.set(f.path,Math.random());
       filtered.sort((a,b)=>shuffleRank.get(a.path)-shuffleRank.get(b.path))}
+    else if(view.kind==="recent-add")filtered.sort((a,b)=>Math.max(b.mtime,peekMeta(b.path).importedAt||0)-Math.max(a.mtime,peekMeta(a.path).importedAt||0));
+    else if(view.kind==="recent-view")filtered.sort((a,b)=>(peekMeta(b.path).lastViewed||0)-(peekMeta(a.path).lastViewed||0));
     else filtered.sort((a,b)=>s==="name"?a.name.localeCompare(b.name,"zh"):s==="size"?b.size-a.size:b.mtime-a.mtime);
   }
   $("#total").textContent="共 "+filtered.length+(view.tab==="bookmarks"?" 个网址":" 个文件");
@@ -695,23 +716,24 @@ function applyFilter(){
     empty.classList.remove("hidden");
     empty.innerHTML=view.tab==="bookmarks"
       ?'<div class="big">🔖</div>还没有网址收藏<br>点右上角「＋ 新增网址」，填网址、说明，上传一张封面图'
-      :(scopedCount&&view.type!=="all"?'<div class="big">'+(view.type==="video"?"🎬":"🖼️")+'</div>当前范围内没有'+(view.type==="video"?"视频":"图片")+'<br>点上方「全部」查看这个范围内的所有文件':'<div class="big">🖼️</div>这里还没有媒体文件<br>往硬盘文件夹里拷入图片/视频后点「↻ 重新扫描」，或点「＋ 导入文件」');
+      :(view.kind==="recent-view"&&!scopedCount?'<div class="big">👀</div>还没有观看记录<br>点开任意图片/视频后会出现在这里'
+      :scopedCount&&view.type!=="all"?'<div class="big">'+(view.type==="video"?"🎬":"🖼️")+'</div>当前范围内没有'+(view.type==="video"?"视频":"图片")+'<br>点上方「全部」查看这个范围内的所有文件':'<div class="big">🖼️</div>这里还没有媒体文件<br>往硬盘文件夹里拷入图片/视频后点「↻ 重新扫描」，或点「＋ 导入文件」');
   }else empty.classList.add("hidden");
 }
 function crumbText(){
   if(view.tab==="bookmarks")return view.kind==="cat"?"网址 · "+catPath(view.cat):view.kind==="tag"?"网址 · #"+view.tag:view.kind==="fav"?"网址 · 收藏":"网址收藏";
-  const base={all:"全部媒体",fav:"我的收藏",uncat:"未分类"}[view.kind]
+  const base={all:"全部媒体",fav:"我的收藏",uncat:"未分类","recent-add":"🆕 最近添加","recent-view":"👀 最近观看"}[view.kind]
     ||(view.kind==="folder"?"📁 "+(view.folder||"根目录"):view.kind==="cat"?"🏷️ "+catPath(view.cat):"# "+view.tag);
   return view.type==="all"?base:base+" · "+(view.type==="image"?"🖼️ 图片":"🎬 视频");
 }
 
 /* ---------- 左侧栏 ---------- */
 function counts(){
-  const c={all:files.size,image:0,video:0,fav:0,uncat:0,folder:{},cat:{},tag:{}};
+  const c={all:files.size,image:0,video:0,fav:0,uncat:0,recentView:0,folder:{},cat:{},tag:{}};
   const catSets={};const addCat=(key,cats)=>{(cats||[]).forEach(id=>catAncestors(id).forEach(a=>{(catSets[a]??=new Set()).add(key)}))};
   for(const f of files.values()){
     c[f.type]++;const m=peekMeta(f.path);
-    if(m.fav)c.fav++;if(!(m.cats||[]).length)c.uncat++;
+    if(m.fav)c.fav++;if(!(m.cats||[]).length)c.uncat++;if(m.lastViewed)c.recentView++;
     let d=f.dir;while(true){c.folder[d]=(c.folder[d]||0)+1;if(!d)break;d=d.includes("/")?d.slice(0,d.lastIndexOf("/")):""}
     addCat(f.path,m.cats);
     (m.tags||[]).forEach(t=>c.tag[t]=(c.tag[t]||0)+1);
@@ -733,7 +755,8 @@ function renderSidebar(){
   if(view.tab==="media"){
     h+=`<div class="side-title">媒体 <span class="script">media</span></div>`;
     h+=sideItem("all","🗂️ 全部",c.all)+sideItem("image","🖼️ 图片",c.image)+sideItem("video","🎬 视频",c.video)
-      +sideItem("fav","⭐ 我的收藏",c.fav)+sideItem("uncat","📭 未分类",c.uncat);
+      +sideItem("fav","⭐ 我的收藏",c.fav)+sideItem("uncat","📭 未分类",c.uncat)
+      +sideItem("recent-add","🆕 最近添加",c.all)+sideItem("recent-view","👀 最近观看",c.recentView);
     h+=`<div class="side-title"><span class="sec-toggle" id="folders-sec-toggle" title="${foldersSectionOpen?"折叠文件夹":"展开文件夹"}">${foldersSectionOpen?"▾":"▸"}</span>文件夹 <span class="script">folders</span></div>`;
     if(foldersSectionOpen){
       const dirSet=new Set(dirHandles.keys());for(const f of files.values()){let d=f.dir;while(true){dirSet.add(d);if(!d)break;d=d.includes("/")?d.slice(0,d.lastIndexOf("/")):""}}
@@ -872,10 +895,11 @@ const clampRatio=r=>Math.min(2.4,Math.max(.5,r||4/3)); // 极端比例限高/限
 let mCols=[],mHeights=[];
 let vLayout=[],vColsArr=[],vRendered=new Map(),vTotalH=0,dragHitPaths=null;
 const INFO_H=140;
+let cardTargetW=+localStorage.getItem("pichhome_private_card_w")||0; // 0=按屏幕默认
 function colCountFor(w){
   if(!w)return 1;
-  const gap=10,target=w<640?170:290;
-  return Math.max(1,Math.floor((w+gap)/(target+gap)),Math.ceil((w+gap)/350));
+  const gap=10,target=cardTargetW||(w<640?170:290);
+  return Math.max(1,Math.floor((w+gap)/(target+gap)));
 }
 function ensureCols(){
   const grid=$("#grid"),n=colCountFor(grid.clientWidth);
@@ -976,9 +1000,11 @@ function renderMore(){
 new IntersectionObserver(es=>{if(es[0].isIntersecting&&view.tab==="bookmarks"&&rendered<filtered.length)renderMore()},{rootMargin:"600px"}).observe($("#sentinel"));
 function mediaCard(f,idx){
   const m=peekMeta(f.path);
-  return `<div class="card media ${selected.has(f.path)?"sel":""}" data-path="${esc(f.path)}">
+  return `<div class="card media ${selected.has(f.path)?"sel":""}" data-path="${esc(f.path)}" draggable="true" title="可拖到左侧分类归类">
     <div class="thumb" data-path="${esc(f.path)}" data-idx="${idx}" style="aspect-ratio:${clampRatio(f.ratio)}"><span class="ph">${f.type==="video"?"🎬":"🖼️"}</span>
       ${f.type==="video"?'<span class="play-hint">▶</span>':""}
+      ${f.type==="video"&&m.vdone?'<span class="watched-badge">已看完</span>':""}
+      ${f.type==="video"&&(m.vdone||m.vt>3)?`<div class="watch-progress"><i style="width:${m.vdone?100:Math.min(100,Math.round((m.vt||0)/Math.max(1,m.vdur||m.vt||1)*100))}%"></i></div>`:""}
       <button class="fav-star" data-fav="${esc(f.path)}" title="收藏">${m.fav?"⭐":"☆"}</button>
       <input type="checkbox" class="sel-box" data-sel="${esc(f.path)}" ${selected.has(f.path)?"checked":""} title="多选">
       <div class="overlay"><div class="ov-name" title="${esc(f.path)}">${esc(f.name)}</div>
@@ -992,7 +1018,7 @@ function mediaCard(f,idx){
     </div></div>`;
 }
 function bookmarkCard(b){
-  return `<div class="card bookmark ${b.cover?"":"no-cover"}" data-bm="${b.id}">
+  return `<div class="card bookmark ${b.cover?"":"no-cover"}" data-bm="${b.id}" draggable="true" title="可拖到左侧分类归类">
     <div class="thumb" data-cover="${esc(b.cover||"")}" data-open="${esc(b.url)}" style="aspect-ratio:${clampRatio(b.coverRatio||16/9)}"><span class="ph">🔖</span>
       <div class="bm-ph-title">${esc(b.title||b.url)}</div>
       <button class="fav-star" data-bmfav="${b.id}" title="收藏">${b.fav?"⭐":"☆"}</button>
@@ -1508,11 +1534,30 @@ $("#v-slide").onclick=()=>{
   toast("幻灯片播放中：图片每 "+$("#v-slide-sec").value+" 秒下一张，视频播完自动下一个；空格暂停，Esc 退出");
 };
 $("#v-slide-sec").onchange=()=>{if(slideOn&&!slidePaused)scheduleSlide(viewerGen)};
+function saveViewerProgress(){
+  const v=viewerVideoEl,f=filtered[viewerIdx];
+  if(!v||!f||f.type!=="video"||slideOn)return; // 幻灯片播放不覆盖进度
+  const dur=isFinite(v.duration)?v.duration:0;if(!dur)return;
+  const m=meta(f.path),t=v.currentTime||0;
+  if(v.ended||dur-t<=5){m.vdone=true;m.vt=0;m.vdur=Math.round(dur)}
+  else if(t>3){m.vt=Math.round(t*10)/10;m.vdur=Math.round(dur);m.vdone=false}
+  else{m.vt=0;m.vdur=Math.round(dur)}
+  saveData();
+  /* 就地更新卡片进度条，不重建卡片/不重读缩略图 */
+  const card=$(`#grid .card[data-path="${CSS.escape(f.path)}"]`);
+  if(card){const th=card.querySelector(".thumb");
+    if(th){th.querySelectorAll(".watch-progress,.watched-badge").forEach(x=>x.remove());
+      if(m.vdone)th.insertAdjacentHTML("beforeend",'<span class="watched-badge">已看完</span><div class="watch-progress"><i style="width:100%"></i></div>');
+      else if(m.vt>3)th.insertAdjacentHTML("beforeend",`<div class="watch-progress"><i style="width:${Math.min(100,Math.round(m.vt/Math.max(1,m.vdur||m.vt)*100))}%"></i></div>`);
+    }}
+}
 async function openViewer(idx){
+  saveViewerProgress();
   clearTimeout(slideTimer);slideTimer=null;
   cancelArrowHold(false);
   stopPreview();
   viewerIdx=idx;const f=filtered[idx];if(!f)return;
+  {const m=meta(f.path);m.lastViewed=Date.now();saveData()}
   const gen=++viewerGen;
   if(viewerUrl){URL.revokeObjectURL(viewerUrl);viewerUrl=null}
   viewerVideoEl=null;
@@ -1532,6 +1577,15 @@ async function openViewer(idx){
     else if(PLAYABLE.includes(f.ext)){
       box.innerHTML=`<div class="vwrap"><video src="${url}" controls autoplay playsinline></video><div class="v-gesture" title="点左/右快退/快进15秒，长按2倍速"></div><div class="v-hint" id="v-hint"></div><div class="codec-card hidden"><div class="codec-box"><div class="codec-icon">🎬</div><h3>只有声音，没有画面</h3><p>这个视频的编码是 <b class="codec-name">检测中…</b>，当前浏览器不支持解码它的画面，所以只能听到声音。文件本身没坏，本地播放器能正常打开。</p><p>建议用 <b>Edge</b> 打开秘密空间再试（Windows 上 Edge 对 HEVC / H.265 支持更好），或用本地播放器播放这个文件。</p><div class="codec-path">${esc(f.path)}</div><button type="button" class="codec-copy">复制文件路径</button></div></div></div>`;
       viewerVideoEl=box.querySelector("video");
+      {const v=viewerVideoEl,pm=peekMeta(f.path);let lastSave=0;
+       v.addEventListener("loadedmetadata",()=>{
+         if(gen!==viewerGen||viewerVideoEl!==v)return;
+         const dur=isFinite(v.duration)?v.duration:0;
+         if(!slideOn&&pm.vt>5&&dur&&dur-pm.vt>10){v.currentTime=pm.vt;showViewerHint("已续播 "+fmtDur(pm.vt),null,false)}
+       });
+       v.addEventListener("timeupdate",()=>{const now=Date.now();if(now-lastSave>10000){lastSave=now;saveViewerProgress()}});
+       v.addEventListener("pause",()=>saveViewerProgress());
+       v.addEventListener("ended",()=>saveViewerProgress());}
       bindViewerGestures(box.querySelector(".vwrap"),viewerVideoEl);
       bindVideoCodecCheck(box.querySelector(".vwrap"),viewerVideoEl,f,file,gen);
     }
@@ -1540,6 +1594,7 @@ async function openViewer(idx){
   if(gen===viewerGen)scheduleSlide(gen);
 }
 function closeViewer(){
+  saveViewerProgress();
   stopSlideshow();
   cancelArrowHold(false);
   viewerGen++;
@@ -1870,11 +1925,12 @@ function updateBatchBar(){
 (function(){
   const grid=$("#grid");
   let drag=null,suppressClickUntil=0;
-  grid.addEventListener("dragstart",e=>{if(document.body.classList.contains("multi"))e.preventDefault()});
   grid.addEventListener("click",e=>{if(Date.now()<suppressClickUntil){e.preventDefault();e.stopPropagation()}},true);
   grid.addEventListener("mousedown",e=>{
     if(e.button!==0||!document.body.classList.contains("multi")||view.tab!=="media")return;
-    if(e.target.closest("button"))return;
+    if(e.target.closest("button,input"))return;
+    const cardEl=e.target.closest(".card.media");
+    if(cardEl&&selected.has(cardEl.dataset.path))return; // 拖已选卡片=整批归类，不框选
     drag={x0:e.pageX,y0:e.pageY,x1:e.pageX,y1:e.pageY,cx:e.clientX,cy:e.clientY,active:false,remove:e.ctrlKey||e.metaKey,rectEl:null,raf:0};
   });
   function rectPage(){return{left:Math.min(drag.x0,drag.x1),right:Math.max(drag.x0,drag.x1),top:Math.min(drag.y0,drag.y1),bottom:Math.max(drag.y0,drag.y1)}}
@@ -1927,6 +1983,82 @@ function updateBatchBar(){
       updateBatchBar();
     }
     drag=null;
+  });
+})();
+
+/* ---------- 拖卡片到左侧分类归类 ---------- */
+let cardDrag=null; // {kind:"media"|"bookmark",paths:[],ids:[]}
+function clearCardDropMarks(){
+  $$("#sidebar .card-drop-target").forEach(x=>x.classList.remove("card-drop-target"));
+  $("#card-drop-hint").classList.add("hidden");
+}
+$("#grid").addEventListener("dragstart",e=>{
+  const card=e.target.closest(".card");if(!card)return;
+  if(e.target.closest("button,input")){e.preventDefault();return}
+  if(card.classList.contains("media")){
+    const path=card.dataset.path,multi=document.body.classList.contains("multi");
+    if(multi&&!selected.has(path)){e.preventDefault();return} // 多选模式拖未选卡片不归类（框选）
+    cardDrag={kind:"media",paths:multi&&selected.size?[...selected]:[path],ids:[]};
+  }else if(card.classList.contains("bookmark")){
+    cardDrag={kind:"bookmark",paths:[],ids:[card.dataset.bm]};
+  }else return;
+  stopPreview();
+  e.dataTransfer.effectAllowed="copy";
+  try{e.dataTransfer.setData("text/plain","pichhome-card-drag")}catch(err){}
+  requestAnimationFrame(()=>card.classList.add("card-dragging"));
+});
+$("#grid").addEventListener("dragend",()=>{
+  cardDrag=null;clearCardDropMarks();
+  $$("#grid .card-dragging").forEach(x=>x.classList.remove("card-dragging"));
+});
+$("#sidebar").addEventListener("dragover",e=>{
+  if(!cardDrag)return;
+  const item=e.target.closest('.side-item[data-kind="cat"]');
+  if(!item){clearCardDropMarks();return}
+  e.preventDefault();e.dataTransfer.dropEffect="copy";
+  if(!item.classList.contains("card-drop-target")){
+    clearCardDropMarks();item.classList.add("card-drop-target");
+    const n=cardDrag.kind==="media"?cardDrag.paths.length:cardDrag.ids.length;
+    const hint=$("#card-drop-hint");
+    hint.textContent="松手将 "+n+" 个"+(cardDrag.kind==="media"?"文件":"网址")+"归入分类「"+catName(item.dataset.extra)+"」";
+    hint.classList.remove("hidden");
+  }
+});
+$("#sidebar").addEventListener("dragleave",e=>{
+  if(!cardDrag)return;
+  if(!e.relatedTarget||!$("#sidebar").contains(e.relatedTarget))clearCardDropMarks();
+});
+$("#sidebar").addEventListener("drop",e=>{
+  if(!cardDrag)return;
+  const item=e.target.closest('.side-item[data-kind="cat"]');
+  if(!item)return;
+  e.preventDefault();
+  const catId=item.dataset.extra,drag=cardDrag;cardDrag=null;clearCardDropMarks();
+  const _snap=snapshotData();let changed=0;
+  if(drag.kind==="media"){
+    for(const path of drag.paths){const m=meta(path);if(!(m.cats||[]).includes(catId)){m.cats=[...(m.cats||[]),catId];changed++}}
+  }else{
+    for(const id of drag.ids){const b=data.bookmarks.find(x=>x.id===id);if(b&&!(b.cats||[]).includes(catId)){b.cats=[...(b.cats||[]),catId];changed++}}
+  }
+  const total=drag.kind==="media"?drag.paths.length:drag.ids.length;
+  if(!changed){toast(total+" 个"+(drag.kind==="media"?"文件":"网址")+"已在分类「"+catName(catId)+"」里");return}
+  pushUndoIfChanged("拖拽归类 "+changed+" 个"+(drag.kind==="media"?"文件":"网址")+"到「"+catName(catId)+"」",_snap);
+  saveData();renderSidebar();
+  if(drag.kind==="bookmark"||view.kind==="uncat"||view.kind==="cat")applyFilter();
+  else drag.paths.forEach(path=>{if($(`#grid .card[data-path="${CSS.escape(path)}"]`))refreshCard(path)});
+  toast("已将 "+changed+" 个"+(drag.kind==="media"?"文件":"网址")+"归入分类「"+catName(catId)+"」（可撤回）");
+});
+
+/* ---------- 卡片大小滑杆 ---------- */
+(function(){
+  const slider=$("#card-size");if(!slider)return;
+  slider.value=cardTargetW||(innerWidth<640?170:290);
+  let raf=0;
+  slider.addEventListener("input",()=>{
+    cardTargetW=+slider.value;
+    localStorage.setItem("pichhome_private_card_w",String(cardTargetW));
+    if(raf)return;
+    raf=requestAnimationFrame(()=>{raf=0;if(!$("#app").classList.contains("hidden"))relayoutMasonry()});
   });
 })();
 
@@ -2017,7 +2149,7 @@ async function importEntries(entries){
         taken.add(path);
         deletedPaths.delete(path);
         files.set(path,{path,name,dir:it.dir,ext:it.ext,type:it.type,size:it.file.size,mtime:it.file.lastModified,handle:fh,parent});
-        if(view.kind==="cat"){const m=meta(path);m.cats=[...new Set([...(m.cats||[]),view.cat])];m.name=name;m.size=it.file.size}
+        {const m=meta(path);m.importedAt=Date.now();m.name=name;m.size=it.file.size;if(view.kind==="cat")m.cats=[...new Set([...(m.cats||[]),view.cat])]}
         ok++;
       }catch(err){failed++;toast("导入失败 "+name+"："+err.message,6000)}
     }
