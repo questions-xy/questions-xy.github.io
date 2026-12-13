@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>秘密空间 · 本地媒体库</title>
+<script>try{if(localStorage.getItem("pichhome_private_theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+SC:wght@400;500;700;900&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
@@ -374,6 +375,39 @@ kbd{flex:none;min-width:30px;text-align:center;background:#fff;border:1px solid 
 .ai-person-row .sub{font-size:.8rem;color:var(--ink-faint)}
 .ai-face-list{display:grid;gap:6px;max-height:34vh;overflow-y:auto;padding-right:4px;margin-top:8px}
 .ai-suggest{background:var(--sticky);border-radius:14px;padding:10px 14px;margin:10px 0;font-size:.88rem;line-height:1.9}
+
+/* ---------- 图片旋转/翻转（只存设置，不改原图） ---------- */
+.thumb img{left:50%;top:50%;inset:auto;width:var(--iw,100%);height:var(--ih,100%);transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scaleX(var(--flip,1))}
+.iwrap.rot90 img{max-width:calc(100dvh - 150px);max-height:calc(100vw - 170px)}
+.viewer.immersive .iwrap.rot90 img{width:100dvh;height:100dvw;max-width:none;max-height:none}
+.quick-preview img.rot90{max-width:82vh;max-height:94vw}
+.mini-aitag{font-size:.72rem;background:#efe9ff;color:#6d5bd0;border:1px solid #d9d0ff;border-radius:999px;padding:0 8px}
+.tag-chip.ai-tag-chip{border-color:#d9d0ff;color:#6d5bd0;background:#f4f0ff}
+.tag-chip.ai-tag-chip.on{background:#6d5bd0;border-color:#6d5bd0;color:#fff}
+/* ---------- 深色模式 ---------- */
+html[data-theme="dark"]{--cream:#171a24;--paper:#1e2230;--paper-soft:#262b3c;--ink:#e8eaf2;--ink-soft:#b9c0d4;--ink-faint:#8b94ad;--pink:#f49ac1;--pink-deep:#f07fb2;--pink-soft:#3d2a3a;--blue:#7ec3e8;--blue-deep:#8fd0f5;--blue-soft:#24344a;--mint:#7fc8a9;--sticky:#3a3524;--line:#343b52;--shadow:0 10px 30px rgba(0,0,0,.45);--shadow-card:0 6px 22px rgba(0,0,0,.4)}
+html[data-theme="dark"] body{background:radial-gradient(circle,rgba(244,154,193,.10) 1.2px,transparent 1.3px) 0 0/26px 26px,radial-gradient(900px 520px at 88% -6%,rgba(229,107,159,.16),transparent 65%),radial-gradient(820px 520px at -8% 12%,rgba(63,143,196,.18),transparent 65%),linear-gradient(180deg,#1a1e2b 0%,var(--cream) 340px,#141722 100%);background-attachment:fixed}
+html[data-theme="dark"] .gate-card{background:rgba(30,34,48,.92)}
+html[data-theme="dark"] .topbar{background:rgba(23,26,36,.92)}
+html[data-theme="dark"] .btn.ghost,html[data-theme="dark"] .field,html[data-theme="dark"] .tabs,html[data-theme="dark"] .search,html[data-theme="dark"] .search-mode,html[data-theme="dark"] .type-filter,html[data-theme="dark"] .toolbar select,html[data-theme="dark"] .rating-filter select,html[data-theme="dark"] .card,html[data-theme="dark"] .batchbar,html[data-theme="dark"] .scanbar,html[data-theme="dark"] .check-row label,html[data-theme="dark"] .cover-zone,html[data-theme="dark"] .stat-sec,html[data-theme="dark"] .ai-person-row,html[data-theme="dark"] kbd,html[data-theme="dark"] .tag-chip,html[data-theme="dark"] .cat-rename-input{background:#232838;color:var(--ink)}
+html[data-theme="dark"] #auto-lock{background:#232838!important;color:var(--ink)}
+html[data-theme="dark"] .side-item:hover{background:#232838}
+html[data-theme="dark"] .side-item .cnt,html[data-theme="dark"] .side-item.on .cnt{background:#232838}
+html[data-theme="dark"] .stat-box{background:linear-gradient(160deg,#262b3c,var(--paper-soft))}
+html[data-theme="dark"] .stat-row .bar{background:#343b52}
+html[data-theme="dark"] .stat-seg{background:var(--paper-soft)}
+html[data-theme="dark"] .card-ops button{background:var(--paper)}
+html[data-theme="dark"] .warn,html[data-theme="dark"] .ai-suggest{color:#e8d9a0}
+html[data-theme="dark"] .boss{background:radial-gradient(circle,rgba(244,154,193,.10) 1.2px,transparent 1.3px) 0 0/26px 26px,linear-gradient(180deg,#1a1e2b,var(--cream))}
+html[data-theme="dark"] .codec-box{background:rgba(30,34,48,.97)}
+html[data-theme="dark"] .drop-overlay{background:rgba(38,28,44,.88)}
+html[data-theme="dark"] .modal-bg{background:rgba(0,0,0,.6)}
+html[data-theme="dark"] .toast{background:#f0f2f8;color:#232838}
+html[data-theme="dark"] .mini-aitag{background:#2e2a4a;color:#c4b8ff;border-color:#4a4278}
+html[data-theme="dark"] .tag-chip.ai-tag-chip{background:#2e2a4a;color:#c4b8ff;border-color:#4a4278}
+html[data-theme="dark"] .tag-chip.ai-tag-chip.on{background:#6d5bd0;color:#fff}
+html[data-theme="dark"] .sidebar.open{background:var(--paper)}
+html[data-theme="dark"] ::-webkit-scrollbar-track{background:var(--paper-soft)}
 @media(max-width:820px){.sidebar{display:none}.sidebar.open{display:block;position:fixed;left:0;top:0;bottom:0;z-index:90;background:var(--paper);width:270px;max-height:none;box-shadow:var(--shadow);padding-top:20px}.grid,.mcol{gap:8px}.main{padding:14px 12px 90px}.viewer-stage{padding:0 8px 14px}.nav-btn{width:38px;height:38px}}
 </style>
 </head>
@@ -434,6 +468,7 @@ kbd{flex:none;min-width:30px;text-align:center;background:#fff;border:1px solid 
       <button class="btn ghost small" id="btn-rescan">↻ 重新扫描</button>
       <button class="btn ghost small" id="btn-import">＋ 导入文件</button>
       <button class="btn ghost small" id="btn-keys" title="快捷键一览（?）">⌨️ 快捷键</button>
+      <button class="btn ghost small" id="btn-theme" title="切换深色 / 浅色模式">🌙 深色</button>
       <button class="btn ghost small" id="btn-stats" title="本地统计：数量、占用、分类与观看排行">📊 统计</button>
       <label style="font-size:.82rem;color:var(--ink-soft)" title="无操作自动锁定（播放视频/幻灯片时不锁）">自动锁定 <select id="auto-lock" style="border:1px solid var(--line);border-radius:999px;padding:5px 8px;background:#fff"><option value="0">关</option><option value="5">5分钟</option><option value="10">10分钟</option><option value="30">30分钟</option></select></label>
       <button class="btn ghost small" id="btn-changepass">改密码</button>
@@ -480,6 +515,10 @@ kbd{flex:none;min-width:30px;text-align:center;background:#fff;border:1px solid 
     <button id="v-mark" class="hidden" title="在当前播放时间加书签（快捷键 B）">🔖 标记</button>
     <button id="v-cover" class="hidden" title="把当前画面设为这个视频的封面">🖼️ 设为封面</button>
     <button id="v-cover-reset" class="hidden" title="删除手动封面，恢复自动封面">恢复自动封面</button>
+    <button id="v-rot-l" class="hidden" title="图片向左旋转 90°（只存设置，不改原图）">↺ 左转</button>
+    <button id="v-rot-r" class="hidden" title="图片向右旋转 90°（只存设置，不改原图）">↻ 右转</button>
+    <button id="v-flip" class="hidden" title="图片水平翻转（只存设置，不改原图）">⇋ 翻转</button>
+    <button id="v-similar" title="找相似：用 AI 语义向量找内容最接近的媒体（需先 AI 分析）">🔍 找相似</button>
     <button id="v-full" title="全屏观看（Esc 退出全屏）">⛶ 全屏</button>
     <span id="v-rating" title="评分：点星星或按数字键 1–5（0 清除）"></span>
     <button id="v-fav">☆ 收藏</button>
@@ -527,11 +566,19 @@ let rootHandle=null,dataDirHandle=null,coversHandle=null,thumbsHandle=null,thumb
 let data=null; // {version,password,categories,mediaMeta,bookmarks}
 let files=new Map(); // path -> {path,name,dir,ext,type,size,mtime,handle,parent}
 let dirHandles=new Map(); // dir path -> handle
-let view={tab:"media",kind:"all",type:"all",folder:null,cat:null,tag:null,rating:0,person:null}; // kind: all/fav/uncat/folder/cat/tag/person；type: all/image/video（与当前范围叠加）
+let view={tab:"media",kind:"all",type:"all",folder:null,cat:null,tag:null,rating:0,person:null,aiTag:null,similarPath:null}; // kind: all/fav/uncat/folder/cat/tag/person；type: all/image/video（与当前范围叠加）
 let filtered=[],rendered=0,selected=new Set(),viewerIdx=-1,coverCache=new Map(),scopedCount=0;
 let shuffleOn=false;const shuffleRank=new Map();
 const meta=path=>data.mediaMeta[path]||(data.mediaMeta[path]={cats:[],tags:[],fav:false});
 const peekMeta=path=>data.mediaMeta[path]||{cats:[],tags:[],fav:false};
+/* 图片旋转/翻转设置（存 mediaMeta.rot/flip，不改原图） */
+const rotOf=path=>{const r=+((data&&data.mediaMeta[path]||{}).rot||0);return ((r%360)+360)%360};
+const flipOf=path=>!!(data&&data.mediaMeta[path]||{}).flip;
+const effRatio=f=>{const r=f.ratio||4/3;return rotOf(f.path)%180?1/r:r};
+function thumbRotStyle(f){
+  const eff=Math.min(2.4,Math.max(.5,effRatio(f))),rot=rotOf(f.path),sw=rot%180!==0;
+  return `aspect-ratio:${eff};--rot:${rot}deg;--flip:${flipOf(f.path)?-1:1};--iw:${sw?(100/eff).toFixed(3):100}%;--ih:${sw?(100*eff).toFixed(3):100}%`;
+}
 
 /* ---------- 密码 ---------- */
 const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
@@ -842,9 +889,12 @@ function applyFilter(){
     }).sort((a,b)=>b.created-a.created);
   }else{
     const personPaths=view.kind==="person"?aiPathsForPerson(view.person):null;
+    const similarMode=view.kind==="similar"&&!!view.similarPath&&!semantic;
     const scoped=semantic?[...files.values()]:[...files.values()].filter(f=>{
       const m=peekMeta(f.path);
       if(view.kind==="person"&&!personPaths.has(f.path))return false;
+      if(similarMode&&!aiSimilarScores.has(f.path))return false;
+      if(view.kind==="aitag"&&!aiTagsOf(f.path).some(t=>t.t===view.aiTag))return false;
       if(view.kind==="fav"&&!m.fav)return false;
       if(view.kind==="uncat"&&(m.cats||[]).length)return false;
       if(view.kind==="recent-view"&&!m.lastViewed)return false;
@@ -853,7 +903,7 @@ function applyFilter(){
       if(view.kind==="tag"&&!(m.tags||[]).includes(view.tag))return false;
       if(view.rating>0&&(m.rating||0)<view.rating)return false;
       if(view.rating===-1&&m.rating)return false;
-      if(q&&!(f.name+" "+f.path+" "+(m.tags||[]).join(" ")).toLowerCase().includes(q))return false;
+      if(q&&!(f.name+" "+f.path+" "+(m.tags||[]).join(" ")+" "+aiTagsOf(f.path).map(t=>t.t).join(" ")).toLowerCase().includes(q))return false;
       return true;
     });
     scopedCount=scoped.length;
@@ -865,6 +915,7 @@ function applyFilter(){
       if(aiScoresQuery===qRaw&&aiScores.size){filtered=filtered.filter(f=>aiScores.has(f.path));filtered.sort((a,b)=>aiScores.get(b.path)-aiScores.get(a.path))}
       else filtered=[]; // 尚未算出分数（模型未加载/未分析/计算中），空状态里给出提示
     }
+    else if(similarMode)filtered.sort((a,b)=>(aiSimilarScores.get(b.path)||0)-(aiSimilarScores.get(a.path)||0));
     else if(shuffleOn){for(const f of filtered)if(!shuffleRank.has(f.path))shuffleRank.set(f.path,Math.random());
       filtered.sort((a,b)=>shuffleRank.get(a.path)-shuffleRank.get(b.path))}
     else if(view.kind==="recent-add")filtered.sort((a,b)=>Math.max(b.mtime,peekMeta(b.path).importedAt||0)-Math.max(a.mtime,peekMeta(a.path).importedAt||0));
@@ -888,6 +939,8 @@ function applyFilter(){
     empty.innerHTML=view.tab==="bookmarks"
       ?'<div class="big">🔖</div>还没有网址收藏<br>点右上角「＋ 新增网址」，填网址、说明，上传一张封面图'
       :semantic?(aiScoresQuery===qRaw&&aiScores.size?'<div class="big">🤖</div>当前图片/视频类型下没有已分析结果<br>点上方「全部」查看全库语义排序':'<div class="big">🤖</div>语义搜索「'+esc(qRaw)+'」<br>已分析 '+aiAnalyzedCount()+' / '+aiEligibleCount()+' 个文件。'+(aiAnalyzedCount()?'模型加载/计算中请稍等，或再按一次回车；也可以点顶栏「🤖 AI分析」补齐未分析的':'先点顶栏「🤖 AI分析」完成分析，再用中文描述搜索'))
+      :view.kind==="similar"?'<div class="big">🔍</div>没有找到已分析的相似媒体<br>先点顶栏「🤖 AI分析」补齐分析，再找相似'
+      :view.kind==="aitag"?'<div class="big">🏷️</div>这个 AI 标签下暂时没有媒体<br>点顶栏「🤖 AI分析」可补齐 AI 标签'
       :view.kind==="person"?'<div class="big">👤</div>这个人物下暂时没有媒体<br>可能脸已被移出，或文件不在当前库里；点左侧其他人物/全部媒体继续浏览'
       :(view.kind==="recent-view"&&!scopedCount?'<div class="big">👀</div>还没有观看记录<br>点开任意图片/视频后会出现在这里'
       :scopedCount&&view.type!=="all"?'<div class="big">'+(view.type==="video"?"🎬":"🖼️")+'</div>当前范围内没有'+(view.type==="video"?"视频":"图片")+'<br>点上方「全部」查看这个范围内的所有文件':'<div class="big">🖼️</div>这里还没有媒体文件<br>往硬盘文件夹里拷入图片/视频后点「↻ 重新扫描」，或点「＋ 导入文件」');
@@ -898,7 +951,7 @@ function crumbText(){
   const qRaw=$("#search").value.trim();
   if(aiSearchMode==="semantic"&&qRaw)return "🤖 语义搜索「"+qRaw+"」（全库 · 已分析 "+aiAnalyzedCount()+"）"+(view.type==="all"?"":" · "+(view.type==="image"?"🖼️ 图片":"🎬 视频"));
   const base={all:"全部媒体",fav:"我的收藏",uncat:"未分类","recent-add":"🆕 最近添加","recent-view":"👀 最近观看"}[view.kind]
-    ||(view.kind==="person"?"👤 "+aiPersonName(view.person):view.kind==="folder"?"📁 "+(view.folder||"根目录"):view.kind==="cat"?"🏷️ "+catPath(view.cat):"# "+view.tag);
+    ||(view.kind==="person"?"👤 "+aiPersonName(view.person):view.kind==="similar"?"🔍 相似于 "+(files.get(view.similarPath)?.name||view.similarPath||""):view.kind==="aitag"?"🏷️ AI标签 · "+view.aiTag:view.kind==="folder"?"📁 "+(view.folder||"根目录"):view.kind==="cat"?"🏷️ "+catPath(view.cat):"# "+view.tag);
   const rt=view.rating>0?" · ⭐≥"+view.rating+"星":view.rating===-1?" · 未评分":"";
   return (view.type==="all"?base:base+" · "+(view.type==="image"?"🖼️ 图片":"🎬 视频"))+rt;
 }
@@ -948,6 +1001,7 @@ function renderSidebar(){
       else dirs.filter(d=>!d.includes("/")).forEach(renderFolderTree);
     }
     h+=aiPeopleSidebarHTML();
+    h+=aiTagsSidebarHTML();
   }else{
     h+=`<div class="side-title">网址 <span class="script">links</span></div>`;
     h+=sideItem("all","🔖 全部网址",c.all)+sideItem("fav","⭐ 我的收藏",c.fav);
@@ -976,12 +1030,12 @@ function renderSidebar(){
     const go=()=>{
       if(["all","image","video"].includes(el.dataset.kind)){view.kind="all";view.type=el.dataset.kind}
       else view.kind=el.dataset.kind;
-      view.folder=el.dataset.extra;view.cat=el.dataset.extra;view.tag=null;view.person=null;
+      view.folder=el.dataset.extra;view.cat=el.dataset.extra;view.tag=null;view.person=null;view.aiTag=null;view.similarPath=null;
       $("#sidebar").classList.remove("open");renderSidebar();applyFilter();
     };
     if(el.dataset.kind==="cat"){clearTimeout(el._clickTimer);el._clickTimer=setTimeout(go,220)}else go();
   });
-  $$("#sidebar [data-tag]").forEach(el=>el.onclick=()=>{view.kind="tag";view.tag=el.dataset.tag;view.person=null;$("#sidebar").classList.remove("open");renderSidebar();applyFilter()});
+  $$("#sidebar [data-tag]").forEach(el=>el.onclick=()=>{view.kind="tag";view.tag=el.dataset.tag;view.person=null;view.aiTag=null;view.similarPath=null;$("#sidebar").classList.remove("open");renderSidebar();applyFilter()});
   const fst=$("#folders-sec-toggle");if(fst)fst.onclick=()=>{foldersSectionOpen=!foldersSectionOpen;saveFolderState();renderSidebar()};
   $$("#sidebar [data-folder-toggle]").forEach(el=>el.onclick=()=>{
     const d=el.dataset.folderToggle;
@@ -1097,7 +1151,7 @@ function computeLayout(){
   vColsArr=Array.from({length:n},()=>[]);
   vLayout=filtered.map((f,idx)=>{
     let c=0;for(let k=1;k<n;k++)if(heights[k]<heights[c])c=k;
-    const h=colW/clampRatio(f.ratio)+infoH;
+    const h=colW/clampRatio(effRatio(f))+infoH;
     const item={idx,path:f.path,col:c,x:c*(colW+gap),y:heights[c],w:colW,h};
     heights[c]+=h+gap;vColsArr[c].push(item);return item;
   });
@@ -1179,25 +1233,26 @@ new IntersectionObserver(es=>{if(es[0].isIntersecting&&view.tab==="bookmarks"&&r
 function mediaCard(f,idx){
   const m=peekMeta(f.path);
   return `<div class="card media ${selected.has(f.path)?"sel":""}" data-path="${esc(f.path)}" draggable="true" title="可拖到左侧分类归类">
-    <div class="thumb" data-path="${esc(f.path)}" data-idx="${idx}" style="aspect-ratio:${clampRatio(f.ratio)}"><span class="ph">${f.type==="video"?"🎬":"🖼️"}</span>
+    <div class="thumb" data-path="${esc(f.path)}" data-idx="${idx}" style="${thumbRotStyle(f)}"><span class="ph">${f.type==="video"?"🎬":"🖼️"}</span>
       ${f.type==="video"?'<span class="play-hint">▶</span>':""}
       ${f.type==="video"&&m.vdone?'<span class="watched-badge">已看完</span>':""}
       ${f.type==="video"&&(m.marks||[]).length?`<span class="mark-badge" title="视频时间点书签">🔖 ${m.marks.length}</span>`:""}
       ${aiSearchMode==="semantic"&&aiScores.has(f.path)?`<span class="ai-badge" title="语义匹配度（余弦相似度 ${aiScores.get(f.path).toFixed(3)}）">🤖 匹配 ${Math.max(0,Math.round(aiScores.get(f.path)*100))}%</span>`:""}
+      ${view.kind==="similar"&&aiSimilarScores.has(f.path)?`<span class="ai-badge" title="与目标的语义相似度 ${aiSimilarScores.get(f.path).toFixed(3)}">🔍 相似 ${Math.max(0,Math.round(aiSimilarScores.get(f.path)*100))}%</span>`:""}
       ${m.rating?`<span class="rating-badge" ${f.type==="video"&&(m.marks||[]).length?'style="top:36px"':""} title="${m.rating} 星">${"★".repeat(m.rating)}</span>`:""}
       ${f.type==="video"&&(m.vdone||m.vt>3)?`<div class="watch-progress"><i style="width:${m.vdone?100:Math.min(100,Math.round((m.vt||0)/Math.max(1,m.vdur||m.vt||1)*100))}%"></i></div>`:""}
       <button class="fav-star" data-fav="${esc(f.path)}" title="收藏">${m.fav?"⭐":"☆"}</button>
       <input type="checkbox" class="sel-box" data-sel="${esc(f.path)}" ${selected.has(f.path)?"checked":""} title="多选">
       <div class="overlay"><div class="ov-name" title="${esc(f.path)}">${esc(f.name)}</div>
         <div class="ov-rate">${rateStarsHTML(f.path,m.rating)}<span>${m.rating?m.rating+" 星":"未评分"}</span></div>
-        <div class="ov-ops"><button data-edit="${esc(f.path)}">分类/标签</button>${view.kind==="person"?`<button data-ai-remove-face="${esc(f.path)}" title="把这张图里的该人物移出，或拆成新人物">👤 移出</button>`:""}<button data-del="${esc(f.path)}">删除</button></div></div>
+        <div class="ov-ops"><button data-edit="${esc(f.path)}">分类/标签</button><button data-similar="${esc(f.path)}" title="用 AI 语义向量找相似媒体">🔍 找相似</button>${view.kind==="person"?`<button data-ai-remove-face="${esc(f.path)}" title="把这张图里的该人物移出，或拆成新人物">👤 移出</button>`:""}<button data-del="${esc(f.path)}">删除</button></div></div>
     </div>
     <div class="card-body">
       <div class="card-name" title="${esc(f.path)}">${esc(f.name)}</div>
       <div class="card-meta"><span>${fmtSize(f.size)}</span><span>${new Date(f.mtime).toLocaleDateString("zh-CN")}</span>${f.dir?`<span>📁 ${esc(f.dir.split("/").pop())}</span>`:""}</div>
-      <div class="card-tags">${(m.cats||[]).map(id=>`<span class="mini-cat">${esc(catName(id))}</span>`).join("")}${(m.tags||[]).map(t=>`<span class="mini-tag">#${esc(t)}</span>`).join("")}</div>
+      <div class="card-tags">${(m.cats||[]).map(id=>`<span class="mini-cat">${esc(catName(id))}</span>`).join("")}${(m.tags||[]).map(t=>`<span class="mini-tag">#${esc(t)}</span>`).join("")}${aiTagsOf(f.path).map(t=>`<span class="mini-aitag" title="AI 自动标签（匹配度 ${Math.round(t.s*100)}%）">🏷️${esc(t.t)}</span>`).join("")}</div>
       <div>${rateStarsHTML(f.path,m.rating)}</div>
-      <div class="card-ops"><button data-edit="${esc(f.path)}">分类/标签</button><button data-del="${esc(f.path)}">删除</button></div>
+      <div class="card-ops"><button data-edit="${esc(f.path)}">分类/标签</button><button data-similar="${esc(f.path)}">🔍 找相似</button><button data-del="${esc(f.path)}">删除</button></div>
     </div></div>`;
 }
 function bookmarkCard(b){
@@ -1229,6 +1284,7 @@ function bindCards(){
   $$("#grid [data-fav]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>{const m=meta(el.dataset.fav);pushUndo(m.fav?"取消收藏文件":"收藏文件");m.fav=!m.fav;saveData();el.textContent=m.fav?"⭐":"☆";renderSidebar()}}});
   $$("#grid [data-sel]").forEach(el=>{if(!el._bound){el._bound=1;el.onchange=()=>{el.checked?selected.add(el.dataset.sel):selected.delete(el.dataset.sel);el.closest(".card").classList.toggle("sel",el.checked);updateBatchBar()}}});
   $$("#grid [data-edit]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>editMeta([el.dataset.edit])}});
+  $$("#grid [data-similar]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=e=>{e.stopPropagation();findSimilar(el.dataset.similar)}}});
   $$("#grid [data-del]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>deleteFiles([el.dataset.del])}});
   $$("#grid .card.bookmark").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=e=>{if(e.target.closest("button"))return;const th=el.querySelector(".thumb[data-open]");if(th)window.open(th.dataset.open,"_blank","noopener")}}});
   $$("#grid [data-bmfav]").forEach(el=>{if(!el._bound){el._bound=1;el.onclick=()=>{const b=data.bookmarks.find(x=>x.id===el.dataset.bmfav);pushUndo(b.fav?"取消收藏网址":"收藏网址");b.fav=!b.fav;saveData();el.textContent=b.fav?"⭐":"☆";renderSidebar()}}});
@@ -1367,8 +1423,8 @@ function noteRatio(el,ratio){
   if(!ratio||!isFinite(ratio))return;
   const f=files.get(el.dataset.path);
   if(f&&Math.abs((f.ratio||0)-ratio)/ratio>.01){f.ratio=Math.round(ratio*10000)/10000;saveIndex();scheduleRelayout()}
-  const want=clampRatio(ratio);
-  if(Math.abs(parseFloat(el.style.aspectRatio||0)-want)>.01)el.style.aspectRatio=want;
+  const want=clampRatio(f?effRatio(f):ratio);
+  if(Math.abs(parseFloat(el.style.aspectRatio||0)-want)>.01){el.style.aspectRatio=want;if(f)el.setAttribute("style",thumbRotStyle(f))}
 }
 function showThumb(el,val){
   if(!el.isConnected||el.querySelector("img"))return;
@@ -1656,7 +1712,7 @@ function bindImageZoom(wrap,img){
       tx=Math.max(-bw*scale/2,Math.min(bw*scale/2,tx));
       ty=Math.max(-bh*scale/2,Math.min(bh*scale/2,ty))}
     wrap.classList.toggle("animate",!!animate);
-    img.style.transform=`translate(${tx}px,${ty}px) scale(${scale})`;
+    img.style.transform=`translate(${tx}px,${ty}px) scale(${scale}) rotate(${+(img.dataset.rot||0)}deg) scaleX(${img.dataset.flip==="1"?-1:1})`;
     wrap.classList.toggle("zoomed",scale>1);
     if(animate)setTimeout(()=>wrap.classList.remove("animate"),200);
   }
@@ -1966,7 +2022,7 @@ async function openViewer(idx,dir=0){
       const probe=new Image();probe.src=url;
       await Promise.race([probe.decode().catch(()=>{}),new Promise(r=>setTimeout(r,800))]);
       if(gen!==viewerGen){URL.revokeObjectURL(url);return}
-      const layer=swapViewerLayer(`<div class="iwrap" title="滚轮缩放，放大后拖拽平移，双击复位"><img src="${url}" alt="${esc(f.name)}"><div class="v-hint" id="v-hint"></div></div>`,dir,url);
+      const layer=swapViewerLayer(`<div class="iwrap${rotOf(f.path)%180?" rot90":""}" title="滚轮缩放，放大后拖拽平移，双击复位"><img src="${url}" alt="${esc(f.name)}" data-rot="${rotOf(f.path)}" data-flip="${flipOf(f.path)?1:0}" style="transform:rotate(${rotOf(f.path)}deg) scaleX(${flipOf(f.path)?-1:1})"><div class="v-hint" id="v-hint"></div></div>`,dir,url);
       bindImageZoom(layer.querySelector(".iwrap"),layer.querySelector("img"));
     }
     else if(PLAYABLE.includes(f.ext)){
@@ -2006,6 +2062,26 @@ $("#v-next").onclick=()=>{if(viewerIdx<filtered.length-1)openViewer(viewerIdx+1,
 $("#v-fav").onclick=()=>{const f=filtered[viewerIdx];const m=meta(f.path);pushUndo(m.fav?"取消收藏文件":"收藏文件");m.fav=!m.fav;saveData();$("#v-fav").textContent=m.fav?"⭐ 已收藏":"☆ 收藏";renderSidebar();refreshCard(f.path)};
 $("#v-edit").onclick=()=>editMeta([filtered[viewerIdx].path],true);
 $("#v-del").onclick=async()=>{const f=filtered[viewerIdx];if(await deleteFiles([f.path],true)){closeViewer();applyFilter()}};
+function rotateViewer(delta,flip){
+  const f=filtered[viewerIdx];if(!f||f.type!=="image")return;
+  const m=meta(f.path);
+  pushUndo(flip?"图片水平翻转":"图片旋转");
+  if(flip){if(m.flip)delete m.flip;else m.flip=true}
+  else{const r=((rotOf(f.path)+delta)%360+360)%360;if(r)m.rot=r;else delete m.rot}
+  saveData();
+  const layer=$("#v-content .v-layer:not(.leaving)"),img=layer&&layer.querySelector(".iwrap img"),wrap=layer&&layer.querySelector(".iwrap");
+  if(img){img.dataset.rot=rotOf(f.path);img.dataset.flip=flipOf(f.path)?"1":"0";
+    const t=img.style.transform||"";
+    img.style.transform=/translate\(/.test(t)?t.replace(/rotate\([^)]*\) scaleX\([^)]*\)/,`rotate(${rotOf(f.path)}deg) scaleX(${flipOf(f.path)?-1:1})`):`rotate(${rotOf(f.path)}deg) scaleX(${flipOf(f.path)?-1:1})`;
+    if(wrap)wrap.classList.toggle("rot90",rotOf(f.path)%180!==0);
+  }
+  showViewerHint(flip?(flipOf(f.path)?"已水平翻转":"已取消翻转"):"已旋转 "+rotOf(f.path)+"°",null,false);
+  refreshCard(f.path);relayoutMasonry();
+}
+$("#v-rot-l").onclick=()=>rotateViewer(-90,false);
+$("#v-rot-r").onclick=()=>rotateViewer(90,false);
+$("#v-flip").onclick=()=>rotateViewer(0,true);
+$("#v-similar").onclick=()=>{const f=filtered[viewerIdx];if(f)findSimilar(f.path)};
 document.addEventListener("keydown",e=>{
   if($("#viewer").classList.contains("hidden"))return;
   if($("#modal-root").innerHTML.trim())return;
@@ -2721,6 +2797,8 @@ $("#btn-add-bookmark").onclick=()=>editBookmark(null);
 function currentVideoFile(){const f=filtered[viewerIdx];return f&&f.type==="video"&&PLAYABLE.includes(f.ext)&&viewerVideoEl?f:null}
 function updateViewerVideoTools(){
   const f=currentVideoFile();
+  const isImg=!!(filtered[viewerIdx]&&filtered[viewerIdx].type==="image");
+  ["#v-rot-l","#v-rot-r","#v-flip"].forEach(sel=>$(sel).classList.toggle("hidden",!isImg));
   $("#v-mark").classList.toggle("hidden",!f);
   $("#v-cover").classList.toggle("hidden",!f);
   $("#v-cover-reset").classList.toggle("hidden",!(f&&peekMeta(f.path).manualCover));
@@ -3018,7 +3096,7 @@ async function openQuickPreview(idx){
     if(gen!==qpGen)return;
     const url=URL.createObjectURL(file);qpUrl=url;
     const media=box.querySelector(".qp-media");
-    if(f.type==="image")media.innerHTML=`<img src="${url}" alt="${esc(f.name)}">`;
+    if(f.type==="image")media.innerHTML=`<img src="${url}" alt="${esc(f.name)}" class="${rotOf(f.path)%180?"rot90":""}" style="transform:rotate(${rotOf(f.path)}deg) scaleX(${flipOf(f.path)?-1:1})">`;
     else if(PLAYABLE.includes(f.ext))media.innerHTML=`<video src="${url}" controls autoplay playsinline></video>`;
     else media.innerHTML=`<div class="qp-noplay">🎬 这个格式（.${f.ext}）浏览器播不了<br>请在资源管理器里用本地播放器打开：<br>${esc(f.path)}</div>`;
   }catch(e){
@@ -3068,6 +3146,8 @@ function openShortcuts(){
       ${row("← → 长按","视频 2 倍速倒退 / 快进，松开恢复")}
       ${row("空格","视频暂停/播放；幻灯片暂停/继续")}
       ${row("B","视频当前时间加书签")}
+      ${row("↺ ↻ ⇋","查看器顶部按钮：图片左转/右转/水平翻转（不改原图）")}
+      ${row("🔍 找相似","卡片悬停或查看器顶部：按 AI 语义向量找相似媒体")}
       ${row("滚轮 / 双击","图片缩放 / 放大复位")}
       ${row("Esc","退出幻灯片/全屏，再按关闭查看器")}
     </div>
@@ -3111,9 +3191,9 @@ const AI_TRANSFORMERS_URL="https://cdn.jsdelivr.net/npm/@huggingface/transformer
 const AI_FACE_JS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js";
 const AI_FACE_MODEL="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
 const AI_FACE_THRESHOLD=0.55;
-let aiIndex={version:1,items:{},people:{},updated:0};
+let aiIndex={version:1,items:{},people:{},labelVecs:{},updated:0};
 let aiIndexLoaded=false,aiIndexLoading=null,aiDirty=false,aiSaveChain=Promise.resolve();
-let aiSearchMode="name",aiScores=new Map(),aiScoresQuery="",aiTextCache=new Map(),aiSemanticSeq=0;
+let aiSearchMode="name",aiScores=new Map(),aiScoresQuery="",aiTextCache=new Map(),aiSemanticSeq=0,aiSimilarScores=new Map();
 let aiClip=null,aiFaceReady=false,aiClipLoading=null,aiFaceLoading=null,aiModelsLoading=false,aiClipTriedWasm=false;
 let aiRunning=false,aiPaused=false,aiGen=0,aiProgress={done:0,total:0,failed:0};
 let aiPersonReps=new Map(),aiCoverCache=new Map(),aiLastSidebarRender=0,aiPersonSeq=0;
@@ -3142,7 +3222,7 @@ function loadAiIndex(){
     try{
       const fh=await dataDirHandle.getFileHandle("ai-index.json");
       const j=JSON.parse(await (await fh.getFile()).text());
-      if(j&&typeof j==="object"&&j.items&&typeof j.items==="object"&&j.people&&typeof j.people==="object")aiIndex={version:1,items:j.items,people:j.people,updated:j.updated||0};
+      if(j&&typeof j==="object"&&j.items&&typeof j.items==="object"&&j.people&&typeof j.people==="object")aiIndex={version:1,items:j.items,people:j.people,labelVecs:j.labelVecs||{},updated:j.updated||0};
     }catch(e){/* 还没有 AI 索引：空索引，等第一次 AI 分析生成 */}
     aiIndexLoaded=true;aiIndexLoading=null;
     aiCleanupPeople();aiBuildReps();aiUpdateButton();
@@ -3307,6 +3387,105 @@ function fillAiAvatars(root){
   });
 }
 
+
+/* ---------- AI 自动标签（Chinese-CLIP 零样本）+ 找相似 ---------- */
+const AI_TAG_LABELS=["海边","沙滩","泳池","室内","卧室","客厅","厨房","浴室","教室","办公室","街道","城市夜景","森林","草原","雪景","山景","湖边","花园","阳台","楼梯","镜子前","床上","沙发上","车里","舞台","健身房","咖啡馆","图书馆","校园","公园","日落","夜晚","雨天","连衣裙","裙子","制服","校服","女仆装","旗袍","汉服","和服","泳装","比基尼","运动服","瑜伽服","睡衣","衬衫","T恤","毛衣","外套","牛仔裤","短裤","丝袜","长筒袜","高跟鞋","运动鞋","帽子","眼镜","口罩","耳机","长发","短发","双马尾","马尾","丸子头","卷发","直发","金发","黑发","粉色头发","刘海","编发","红色","粉色","白色","黑色","蓝色","绿色","黄色","紫色","猫","狗","花朵","食物","蛋糕","书本","手机","吉他","钢琴","画画","跳舞","运动","自拍","全身照","半身照","特写","背影","侧脸","笑容"];
+function aiTagsOf(path){
+  const item=aiIndex.items[path];
+  return item&&Array.isArray(item.aiTags)?item.aiTags:[];
+}
+function aiTagCounts(){
+  const m=new Map();
+  for(const [path,item] of Object.entries(aiIndex.items)){
+    if(!files.has(path)||!item||!Array.isArray(item.aiTags))continue;
+    for(const t of item.aiTags)m.set(t.t,(m.get(t.t)||0)+1);
+  }
+  return [...m.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"zh"));
+}
+function aiTagsMissingCount(){
+  let n=0;
+  for(const f of files.values()){
+    if(!aiEligible(f))continue;
+    const item=aiIndex.items[f.path];
+    if(item&&Array.isArray(item.clip)&&item.clip.length===512&&!Array.isArray(item.aiTags))n++;
+  }
+  return n;
+}
+async function aiEnsureLabelVecs(){
+  aiIndex.labelVecs??={};
+  const missing=AI_TAG_LABELS.filter(t=>!Array.isArray(aiIndex.labelVecs[t])||aiIndex.labelVecs[t].length!==512);
+  if(!missing.length)return true;
+  await aiLoadClip();
+  for(let i=0;i<missing.length;i++){
+    aiSetState("生成 AI 标签词向量 "+(i+1)+"/"+missing.length+"…");
+    aiIndex.labelVecs[missing[i]]=aiRoundArr(await aiClipText("一张"+missing[i]+"的照片"),5);
+  }
+  aiMarkDirty();await saveAiIndex();
+  return true;
+}
+function aiComputeTags(item){
+  if(!item||!Array.isArray(item.clip)||item.clip.length!==512)return false;
+  const vecs=aiIndex.labelVecs||{};
+  const scored=[];
+  for(const t of AI_TAG_LABELS){
+    const v=vecs[t];
+    if(Array.isArray(v)&&v.length===512)scored.push({t,s:Math.round(aiDot(item.clip,v)*10000)/10000});
+  }
+  if(scored.length<AI_TAG_LABELS.length)return false;
+  scored.sort((a,b)=>b.s-a.s);
+  item.aiTags=scored.slice(0,6);
+  aiMarkDirty();
+  return true;
+}
+async function aiBackfillTags(gen){
+  const missing=[...files.values()].filter(f=>{
+    const item=aiIndex.items[f.path];
+    return aiEligible(f)&&item&&Array.isArray(item.clip)&&item.clip.length===512&&!Array.isArray(item.aiTags);
+  });
+  if(!missing.length)return 0;
+  await aiEnsureLabelVecs();
+  let done=0;
+  for(const f of missing){
+    if(gen!==undefined&&gen!==aiGen)break;
+    if(aiComputeTags(aiIndex.items[f.path]))done++;
+    if(done%100===0){aiSetState("补算 AI 标签 "+done+"/"+missing.length+"…");await aiSleep(0)}
+  }
+  await saveAiIndex();renderSidebar();
+  return done;
+}
+function aiTagsSidebarHTML(){
+  let h=`<div class="side-title">🏷️ AI标签 <span class="script">ai tags</span></div><div class="tag-cloud">`;
+  if(!aiIndexLoaded)return h+'<span style="font-size:.84rem;color:var(--ink-faint)">正在读取 AI 索引…</span></div>';
+  const counts=aiTagCounts();
+  if(!counts.length)return h+'<span style="font-size:.84rem;color:var(--ink-faint)">还没有 AI 标签。点顶栏「🤖 AI分析」，会自动给图片/视频封面打标签。</span></div>';
+  h+=counts.slice(0,48).map(([t,n])=>`<button class="tag-chip ai-tag-chip ${view.kind==="aitag"&&view.aiTag===t?"on":""}" data-ai-tag="${esc(t)}" title="AI 自动标签（与手动标签分开）">🏷️${esc(t)} ${n}</button>`).join("");
+  if(counts.length>48)h+=`<span style="font-size:.8rem;color:var(--ink-faint)">还有 ${counts.length-48} 个…</span>`;
+  return h+"</div>";
+}
+async function findSimilar(path){
+  await loadAiIndex();
+  const item=aiIndex.items[path];
+  if(!item||!Array.isArray(item.clip)||item.clip.length!==512){
+    toast("这张还没有 AI 分析结果：先点顶栏「🤖 AI分析」完成分析，再找相似",7000);
+    return;
+  }
+  const scores=new Map();
+  for(const f of files.values()){
+    if(f.path===path||!aiEligible(f))continue;
+    const it=aiIndex.items[f.path];
+    if(it&&Array.isArray(it.clip)&&it.clip.length===512)scores.set(f.path,aiDot(item.clip,it.clip));
+  }
+  if(!scores.size){toast("还没有其他已分析媒体可比对，先点顶栏「🤖 AI分析」补齐",7000);return}
+  aiSimilarScores=scores;
+  if(aiSearchMode==="semantic"){aiSearchMode="name";aiScores.clear();aiScoresQuery="";aiSyncSearchModeUI()}
+  $("#search").value="";
+  closeViewer();closeQuickPreview();
+  view.tab="media";view.kind="similar";view.similarPath=path;view.tag=null;view.person=null;view.aiTag=null;
+  $("#tab-media").classList.add("on");$("#tab-bookmarks").classList.remove("on");
+  renderSidebar();applyFilter();scrollTo({top:0,behavior:"smooth"});
+  toast("已按语义相似度排序（共 "+scores.size+" 个已分析媒体），点任意一张可打开查看",5000);
+}
+
 /* ---------- 左侧「👤 人物」区 ---------- */
 function aiPeopleSidebarHTML(){
   let h=`<div class="side-title">👤 人物 <span class="script">people</span><button class="btn ghost small" id="btn-ai-people-manage" style="margin-left:auto;padding:2px 10px" title="命名 / 合并 / 拆分人物">管理</button></div>`;
@@ -3326,11 +3505,15 @@ function aiPeopleSidebarHTML(){
 function bindAiSidebar(){
   const sidebar=$("#sidebar");if(!sidebar)return;
   fillAiAvatars(sidebar);
+  sidebar.querySelectorAll("[data-ai-tag]").forEach(el=>el.onclick=()=>{
+    view.kind="aitag";view.aiTag=el.dataset.aiTag;view.tag=null;view.person=null;view.similarPath=null;
+    sidebar.classList.remove("open");renderSidebar();applyFilter();
+  });
   const mg=$("#btn-ai-people-manage");if(mg)mg.onclick=()=>openPeopleManager(null);
   const more=$("#btn-ai-people-more");if(more)more.onclick=()=>openPeopleManager(null);
   sidebar.querySelectorAll("[data-ai-person]").forEach(el=>el.onclick=e=>{
     if(e.target.dataset&&e.target.dataset.aiManage){openPeopleManager(e.target.dataset.aiManage);return}
-    view.kind="person";view.person=el.dataset.aiPerson;view.tag=null;
+    view.kind="person";view.person=el.dataset.aiPerson;view.tag=null;view.aiTag=null;view.similarPath=null;
     sidebar.classList.remove("open");renderSidebar();applyFilter();
   });
 }
@@ -3726,6 +3909,7 @@ async function aiAnalyzeOne(f){
   const item={size:f.size,mtime:f.mtime,clip:clip?aiRoundArr(clip,5):[],faces:assigned};
   if(errors.length||!clip||!aiFaceReady)item.partial=true; // 部分失败：下次增量分析会重试这一张
   aiIndex.items[f.path]=item;
+  if(clip)aiComputeTags(item);
   aiMarkDirty();
   return {partial:!!item.partial,error:errors.join("；")};
 }
@@ -3740,6 +3924,17 @@ async function aiStartAnalysis(){
   if(aiModelsLoading){toast("AI 模型正在加载，请稍等");return}
   await loadAiIndex();
   const todo=aiTodoList();
+  if(!todo.length&&aiTagsMissingCount()>0){
+    aiConfirmLoad({needFace:false,action:"补算 AI 自动标签",onOk:async()=>{
+      aiRunning=true;aiPaused=false;const gen=++aiGen;aiUpdateButton();
+      try{
+        const n=await aiBackfillTags(gen);
+        if(gen===aiGen)toast("AI 自动标签补算完成："+n+" 个文件，左侧「🏷️ AI标签」可筛选",6000);
+      }catch(e){toast("AI 标签补算失败："+(e&&e.message||e),7000)}
+      if(gen===aiGen){aiRunning=false;aiUpdateButton();aiSetState("AI已分析 "+aiAnalyzedCount()+"/"+aiEligibleCount())}
+    }});
+    return;
+  }
   if(!todo.length){
     toast("AI 分析已全部完成：已分析 "+aiAnalyzedCount()+" 个文件，没有新增/变化的");
     aiSetState("AI已分析 "+aiAnalyzedCount()+"/"+aiEligibleCount());
@@ -3765,6 +3960,8 @@ async function aiRunAnalysis(todo){
     return;
   }
   if(!clipOk||!faceOk)toast("部分模型加载失败，本次先做"+(clipOk?"语义分析":"人脸分组")+"，缺失部分下次点 AI 分析会重试",7000);
+  if(clipOk){try{await aiEnsureLabelVecs()}catch(e){console.warn("AI 标签词向量生成失败",e);toast("AI 标签词向量生成失败，本次先做人脸/语义，标签下次补算",6000)}}
+  if(gen!==aiGen){aiRunning=false;aiUpdateButton();return}
   aiBuildReps();
   let sinceSave=0;
   for(const f of todo){
@@ -3792,6 +3989,8 @@ async function aiRunAnalysis(todo){
     }
     await aiSleep(0); // 让路给浏览/滚动
   }
+  if(clipOk){try{await aiBackfillTags(gen)}catch(e){console.warn("AI 标签补算失败",e)}}
+  if(gen!==aiGen)return;
   aiRunning=false;aiPaused=false;
   aiCleanupPeople();aiBuildReps();
   await saveAiIndex();
@@ -3811,11 +4010,11 @@ function aiStopForLock(){
       try{const fh=await dh.getFileHandle("ai-index.json",{create:true});const w=await fh.createWritable();await w.write(snap);await w.close()}catch(e){}
     });
   }
-  aiIndex={version:1,items:{},people:{},updated:0};
+  aiIndex={version:1,items:{},people:{},labelVecs:{},updated:0};
   aiIndexLoaded=false;aiIndexLoading=null;aiDirty=false;
-  aiScores.clear();aiScoresQuery="";aiTextCache.clear();aiPersonReps.clear();aiCoverCache.clear();
-  if(view.kind==="person")view.kind="all";
-  view.person=null;
+  aiScores.clear();aiScoresQuery="";aiTextCache.clear();aiPersonReps.clear();aiCoverCache.clear();aiSimilarScores.clear();
+  if(view.kind==="person"||view.kind==="similar"||view.kind==="aitag")view.kind="all";
+  view.person=null;view.aiTag=null;view.similarPath=null;
   aiSetState("");aiUpdateButton();
 }
 
@@ -3831,6 +4030,7 @@ function aiSetSearchMode(mode){
   aiSyncSearchModeUI();
   if(mode==="semantic"){
     shuffleOn=false;
+    if(view.kind==="similar"||view.kind==="aitag"){view.kind="all";view.similarPath=null;view.aiTag=null;renderSidebar()}
     const q=$("#search").value.trim();
     if(q)aiSemanticSearch(q);
     else{toast("语义模式：输入中文描述内容，如「海边日落」「穿红裙子的女孩」，回车搜索全库（保留图片/视频筛选）",5000);applyFilter()}
@@ -3889,9 +4089,23 @@ $("#search").addEventListener("keydown",e=>{
 });
 aiUpdateButton();
 
+/* ---------- 深色模式 ---------- */
+function applyTheme(){
+  const dark=document.documentElement.dataset.theme==="dark";
+  const btn=$("#btn-theme");
+  if(btn){btn.textContent=dark?"☀️ 浅色":"🌙 深色";btn.classList.toggle("toggle-on",dark)}
+}
+$("#btn-theme").onclick=()=>{
+  const dark=document.documentElement.dataset.theme!=="dark";
+  if(dark)document.documentElement.dataset.theme="dark";else delete document.documentElement.dataset.theme;
+  try{localStorage.setItem("pichhome_private_theme",dark?"dark":"light")}catch(e){}
+  applyTheme();toast(dark?"已切换深色模式":"已切换浅色模式");
+};
+applyTheme();
+
 /* ---------- 顶栏 ---------- */
 function switchTab(tab){
-  view.tab=tab;view.kind="all";view.tag=null;view.person=null;
+  view.tab=tab;view.kind="all";view.tag=null;view.person=null;view.aiTag=null;view.similarPath=null;
   if(tab==="bookmarks"&&aiSearchMode==="semantic"){aiSearchMode="name";aiScores.clear();aiScoresQuery="";aiSyncSearchModeUI()}
   $("#tab-media").classList.toggle("on",tab==="media");
   $("#tab-bookmarks").classList.toggle("on",tab==="bookmarks");
@@ -3965,7 +4179,7 @@ $("#btn-unlock").onclick=async()=>{
   $("#pass1").value="";
   const hasCache=await loadIndexCache();
   renderSidebar();applyFilter();
-  loadAiIndex().then(()=>{if(!$("#app").classList.contains("hidden")){renderSidebar();if(view.kind==="person"||aiSearchMode==="semantic")applyFilter()}}); // 解锁后才读 AI 索引（人物列表/语义可用，模型仍懒加载）
+  loadAiIndex().then(()=>{if(!$("#app").classList.contains("hidden")){renderSidebar();if(view.kind==="person"||view.kind==="aitag"||aiSearchMode==="semantic")applyFilter()}}); // 解锁后才读 AI 索引（人物列表/语义可用，模型仍懒加载）
   if(hasCache){setSync("同步中…");scan({background:true})}
   else await scan();
 };
