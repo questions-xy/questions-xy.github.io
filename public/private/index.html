@@ -355,6 +355,25 @@ body.multi .rating-badge{left:40px}
 .key-row .desc{color:var(--ink-soft)}
 kbd{flex:none;min-width:30px;text-align:center;background:#fff;border:1px solid var(--line);border-bottom-width:3px;border-radius:8px;padding:2px 8px;font-family:inherit;font-weight:800;font-size:.82rem;color:var(--ink)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;z-index:200;background:var(--ink);color:#fff;border-radius:999px;padding:10px 24px;font-size:.9rem;box-shadow:var(--shadow);max-width:calc(100vw - 32px);text-align:center}
+
+/* ---------- AI：人脸分组 + 中文语义搜索 ---------- */
+.search-wrap{flex:1;min-width:270px;max-width:580px;display:flex;align-items:center;gap:6px}
+.search-wrap .search{flex:1;min-width:120px;max-width:none}
+.search-mode{display:flex;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px;flex:none}
+.search-mode button{border:0;background:transparent;border-radius:999px;padding:6px 12px;font-weight:700;color:var(--ink-soft);font-size:.86rem;white-space:nowrap}
+.search-mode button.on{background:var(--blue);color:#fff;box-shadow:0 4px 12px rgba(63,143,196,.3)}
+#ai-state{max-width:280px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-badge{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:2;background:rgba(63,143,196,.92);color:#fff;font-size:.72rem;font-weight:800;border-radius:999px;padding:2px 10px;pointer-events:none;white-space:nowrap;box-shadow:0 4px 12px rgba(63,143,196,.35)}
+.ai-avatar{flex:none;width:34px;height:34px;border-radius:50%;background:var(--blue-soft) center/cover no-repeat;display:inline-flex;align-items:center;justify-content:center;font-size:1rem;border:2px solid #fff;box-shadow:0 2px 8px rgba(190,140,90,.25)}
+.ai-person-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-note{font-size:.86rem;color:var(--ink-faint);line-height:1.75}
+.ai-people-list{display:grid;gap:8px;max-height:44vh;overflow-y:auto;padding-right:4px;margin-top:10px}
+.ai-person-row{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 10px}
+.ai-person-row .grow{flex:1;min-width:0}
+.ai-person-row .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-person-row .sub{font-size:.8rem;color:var(--ink-faint)}
+.ai-face-list{display:grid;gap:6px;max-height:34vh;overflow-y:auto;padding-right:4px;margin-top:8px}
+.ai-suggest{background:var(--sticky);border-radius:14px;padding:10px 14px;margin:10px 0;font-size:.88rem;line-height:1.9}
 @media(max-width:820px){.sidebar{display:none}.sidebar.open{display:block;position:fixed;left:0;top:0;bottom:0;z-index:90;background:var(--paper);width:270px;max-height:none;box-shadow:var(--shadow);padding-top:20px}.grid,.mcol{gap:8px}.main{padding:14px 12px 90px}.viewer-stage{padding:0 8px 14px}.nav-btn{width:38px;height:38px}}
 </style>
 </head>
@@ -399,9 +418,16 @@ kbd{flex:none;min-width:30px;text-align:center;background:#fff;border:1px solid 
       <button id="tab-media" class="on">本地媒体</button>
       <button id="tab-bookmarks">网址收藏</button>
     </div>
-    <input class="search" id="search" placeholder="搜索文件名 / 标签 / 说明…">
+    <div class="search-wrap">
+      <div class="search-mode" title="文件名：按文件名/标签搜；语义：用中文描述内容搜全库（需先 AI 分析）">
+        <button id="search-mode-name" class="on">文件名</button><button id="search-mode-semantic">🤖 语义</button>
+      </div>
+      <input class="search" id="search" placeholder="搜索文件名 / 标签 / 说明…">
+    </div>
     <div class="top-actions">
       <span class="save-state" id="sync-state"></span><span class="save-state" id="thumb-state"></span><span class="save-state" id="save-state"></span>
+      <span class="save-state" id="ai-state"></span>
+      <button class="btn ghost small" id="btn-ai" title="本地AI：人脸分组 + 中文语义搜索。点击才下载模型（约195MB，浏览器缓存），只在本机运行">🤖 AI分析</button>
       <button class="btn ghost small" id="btn-undo" disabled title="撤回上一步数据操作（Ctrl+Z，最多 20 步；真删除硬盘文件不可撤回）">↩️ 撤回</button>
       <button class="btn ghost small" id="btn-info" title="显示文件名等信息">ℹ️ 显示信息</button>
       <button class="btn ghost small" id="btn-multi" title="多选模式">☑️ 多选</button>
@@ -501,7 +527,7 @@ let rootHandle=null,dataDirHandle=null,coversHandle=null,thumbsHandle=null,thumb
 let data=null; // {version,password,categories,mediaMeta,bookmarks}
 let files=new Map(); // path -> {path,name,dir,ext,type,size,mtime,handle,parent}
 let dirHandles=new Map(); // dir path -> handle
-let view={tab:"media",kind:"all",type:"all",folder:null,cat:null,tag:null,rating:0}; // kind: all/fav/uncat/folder/cat/tag；type: all/image/video（与当前范围叠加）
+let view={tab:"media",kind:"all",type:"all",folder:null,cat:null,tag:null,rating:0,person:null}; // kind: all/fav/uncat/folder/cat/tag/person；type: all/image/video（与当前范围叠加）
 let filtered=[],rendered=0,selected=new Set(),viewerIdx=-1,coverCache=new Map(),scopedCount=0;
 let shuffleOn=false;const shuffleRank=new Map();
 const meta=path=>data.mediaMeta[path]||(data.mediaMeta[path]={cats:[],tags:[],fav:false});
@@ -804,7 +830,8 @@ function catPath(id){return catAncestors(id).reverse().map(catName).join(" / ")}
 function catTreeFlat(){const out=[];const walk=(pid,depth,seen)=>{for(const c of catChildren(pid)){if(seen.has(c.id))continue;seen.add(c.id);out.push({cat:c,depth});walk(c.id,depth+1,seen)}};walk(null,0,new Set());return out}
 function applyFilter(){
   stopPreview();
-  const q=$("#search").value.trim().toLowerCase();
+  const qRaw=$("#search").value.trim(),q=qRaw.toLowerCase();
+  const semantic=view.tab==="media"&&aiSearchMode==="semantic"&&!!qRaw; // 语义搜索：全库范围（忽略文件夹/分类/标签/星级），保留图片/视频类型筛选，按匹配度降序
   if(view.tab==="bookmarks"){
     filtered=data.bookmarks.filter(b=>{
       if(view.kind==="fav"&&!b.fav)return false;
@@ -814,8 +841,10 @@ function applyFilter(){
       return true;
     }).sort((a,b)=>b.created-a.created);
   }else{
-    const scoped=[...files.values()].filter(f=>{
+    const personPaths=view.kind==="person"?aiPathsForPerson(view.person):null;
+    const scoped=semantic?[...files.values()]:[...files.values()].filter(f=>{
       const m=peekMeta(f.path);
+      if(view.kind==="person"&&!personPaths.has(f.path))return false;
       if(view.kind==="fav"&&!m.fav)return false;
       if(view.kind==="uncat"&&(m.cats||[]).length)return false;
       if(view.kind==="recent-view"&&!m.lastViewed)return false;
@@ -832,7 +861,11 @@ function applyFilter(){
     $$("#type-filter button").forEach(b=>{b.classList.toggle("on",view.type===b.dataset.type);b.querySelector(".n").textContent=tc[b.dataset.type]});
     filtered=view.type==="all"?scoped:scoped.filter(f=>f.type===view.type);
     const s=$("#sort").value;
-    if(shuffleOn){for(const f of filtered)if(!shuffleRank.has(f.path))shuffleRank.set(f.path,Math.random());
+    if(semantic){
+      if(aiScoresQuery===qRaw&&aiScores.size){filtered=filtered.filter(f=>aiScores.has(f.path));filtered.sort((a,b)=>aiScores.get(b.path)-aiScores.get(a.path))}
+      else filtered=[]; // 尚未算出分数（模型未加载/未分析/计算中），空状态里给出提示
+    }
+    else if(shuffleOn){for(const f of filtered)if(!shuffleRank.has(f.path))shuffleRank.set(f.path,Math.random());
       filtered.sort((a,b)=>shuffleRank.get(a.path)-shuffleRank.get(b.path))}
     else if(view.kind==="recent-add")filtered.sort((a,b)=>Math.max(b.mtime,peekMeta(b.path).importedAt||0)-Math.max(a.mtime,peekMeta(a.path).importedAt||0));
     else if(view.kind==="recent-view")filtered.sort((a,b)=>(peekMeta(b.path).lastViewed||0)-(peekMeta(a.path).lastViewed||0));
@@ -841,7 +874,7 @@ function applyFilter(){
   $("#total").textContent="共 "+filtered.length+(view.tab==="bookmarks"?" 个网址":" 个文件");
   $("#crumb").textContent=crumbText();
   $("#type-filter").classList.toggle("hidden",view.tab!=="media");
-  $("#rating-filter-wrap").classList.toggle("hidden",view.tab!=="media");
+  $("#rating-filter-wrap").classList.toggle("hidden",view.tab!=="media"||semantic); // 语义全库搜索忽略星级，隐藏避免误解
   $("#btn-add-bookmark").classList.toggle("hidden",view.tab!=="bookmarks");
   $("#btn-import").classList.toggle("hidden",view.tab!=="media");
   $("#btn-rescan").classList.toggle("hidden",view.tab!=="media");
@@ -854,14 +887,18 @@ function applyFilter(){
     empty.classList.remove("hidden");
     empty.innerHTML=view.tab==="bookmarks"
       ?'<div class="big">🔖</div>还没有网址收藏<br>点右上角「＋ 新增网址」，填网址、说明，上传一张封面图'
+      :semantic?(aiScoresQuery===qRaw&&aiScores.size?'<div class="big">🤖</div>当前图片/视频类型下没有已分析结果<br>点上方「全部」查看全库语义排序':'<div class="big">🤖</div>语义搜索「'+esc(qRaw)+'」<br>已分析 '+aiAnalyzedCount()+' / '+aiEligibleCount()+' 个文件。'+(aiAnalyzedCount()?'模型加载/计算中请稍等，或再按一次回车；也可以点顶栏「🤖 AI分析」补齐未分析的':'先点顶栏「🤖 AI分析」完成分析，再用中文描述搜索'))
+      :view.kind==="person"?'<div class="big">👤</div>这个人物下暂时没有媒体<br>可能脸已被移出，或文件不在当前库里；点左侧其他人物/全部媒体继续浏览'
       :(view.kind==="recent-view"&&!scopedCount?'<div class="big">👀</div>还没有观看记录<br>点开任意图片/视频后会出现在这里'
       :scopedCount&&view.type!=="all"?'<div class="big">'+(view.type==="video"?"🎬":"🖼️")+'</div>当前范围内没有'+(view.type==="video"?"视频":"图片")+'<br>点上方「全部」查看这个范围内的所有文件':'<div class="big">🖼️</div>这里还没有媒体文件<br>往硬盘文件夹里拷入图片/视频后点「↻ 重新扫描」，或点「＋ 导入文件」');
   }else empty.classList.add("hidden");
 }
 function crumbText(){
   if(view.tab==="bookmarks")return view.kind==="cat"?"网址 · "+catPath(view.cat):view.kind==="tag"?"网址 · #"+view.tag:view.kind==="fav"?"网址 · 收藏":"网址收藏";
+  const qRaw=$("#search").value.trim();
+  if(aiSearchMode==="semantic"&&qRaw)return "🤖 语义搜索「"+qRaw+"」（全库 · 已分析 "+aiAnalyzedCount()+"）"+(view.type==="all"?"":" · "+(view.type==="image"?"🖼️ 图片":"🎬 视频"));
   const base={all:"全部媒体",fav:"我的收藏",uncat:"未分类","recent-add":"🆕 最近添加","recent-view":"👀 最近观看"}[view.kind]
-    ||(view.kind==="folder"?"📁 "+(view.folder||"根目录"):view.kind==="cat"?"🏷️ "+catPath(view.cat):"# "+view.tag);
+    ||(view.kind==="person"?"👤 "+aiPersonName(view.person):view.kind==="folder"?"📁 "+(view.folder||"根目录"):view.kind==="cat"?"🏷️ "+catPath(view.cat):"# "+view.tag);
   const rt=view.rating>0?" · ⭐≥"+view.rating+"星":view.rating===-1?" · 未评分":"";
   return (view.type==="all"?base:base+" · "+(view.type==="image"?"🖼️ 图片":"🎬 视频"))+rt;
 }
@@ -910,6 +947,7 @@ function renderSidebar(){
       if(dirs.includes(""))renderFolderTree("");
       else dirs.filter(d=>!d.includes("/")).forEach(renderFolderTree);
     }
+    h+=aiPeopleSidebarHTML();
   }else{
     h+=`<div class="side-title">网址 <span class="script">links</span></div>`;
     h+=sideItem("all","🔖 全部网址",c.all)+sideItem("fav","⭐ 我的收藏",c.fav);
@@ -932,17 +970,18 @@ function renderSidebar(){
   const stale=Object.keys(data.mediaMeta).filter(p=>!files.has(p)).length;
   if(stale&&view.tab==="media")h+=`<div style="margin-top:22px;padding:0 6px"><button class="btn ghost small" id="btn-clean-stale">清理 ${stale} 条失效记录</button></div>`;
   $("#sidebar").innerHTML=h;
-  $$("#sidebar .side-item").forEach(el=>el.onclick=e=>{
+  bindAiSidebar();
+  $$("#sidebar .side-item[data-kind]").forEach(el=>el.onclick=e=>{ // 只绑原有导航项；人物行由 bindAiSidebar 单独绑定
     if(e.target.dataset.catRename||e.target.dataset.catDel||e.target.dataset.catAdd||e.target.dataset.catToggle||e.target.dataset.folderToggle!==undefined||e.target.dataset.folderImport!==undefined||e.target.classList.contains("cat-rename-input"))return;
     const go=()=>{
       if(["all","image","video"].includes(el.dataset.kind)){view.kind="all";view.type=el.dataset.kind}
       else view.kind=el.dataset.kind;
-      view.folder=el.dataset.extra;view.cat=el.dataset.extra;view.tag=null;
+      view.folder=el.dataset.extra;view.cat=el.dataset.extra;view.tag=null;view.person=null;
       $("#sidebar").classList.remove("open");renderSidebar();applyFilter();
     };
     if(el.dataset.kind==="cat"){clearTimeout(el._clickTimer);el._clickTimer=setTimeout(go,220)}else go();
   });
-  $$("#sidebar [data-tag]").forEach(el=>el.onclick=()=>{view.kind="tag";view.tag=el.dataset.tag;$("#sidebar").classList.remove("open");renderSidebar();applyFilter()});
+  $$("#sidebar [data-tag]").forEach(el=>el.onclick=()=>{view.kind="tag";view.tag=el.dataset.tag;view.person=null;$("#sidebar").classList.remove("open");renderSidebar();applyFilter()});
   const fst=$("#folders-sec-toggle");if(fst)fst.onclick=()=>{foldersSectionOpen=!foldersSectionOpen;saveFolderState();renderSidebar()};
   $$("#sidebar [data-folder-toggle]").forEach(el=>el.onclick=()=>{
     const d=el.dataset.folderToggle;
@@ -1144,13 +1183,14 @@ function mediaCard(f,idx){
       ${f.type==="video"?'<span class="play-hint">▶</span>':""}
       ${f.type==="video"&&m.vdone?'<span class="watched-badge">已看完</span>':""}
       ${f.type==="video"&&(m.marks||[]).length?`<span class="mark-badge" title="视频时间点书签">🔖 ${m.marks.length}</span>`:""}
+      ${aiSearchMode==="semantic"&&aiScores.has(f.path)?`<span class="ai-badge" title="语义匹配度（余弦相似度 ${aiScores.get(f.path).toFixed(3)}）">🤖 匹配 ${Math.max(0,Math.round(aiScores.get(f.path)*100))}%</span>`:""}
       ${m.rating?`<span class="rating-badge" ${f.type==="video"&&(m.marks||[]).length?'style="top:36px"':""} title="${m.rating} 星">${"★".repeat(m.rating)}</span>`:""}
       ${f.type==="video"&&(m.vdone||m.vt>3)?`<div class="watch-progress"><i style="width:${m.vdone?100:Math.min(100,Math.round((m.vt||0)/Math.max(1,m.vdur||m.vt||1)*100))}%"></i></div>`:""}
       <button class="fav-star" data-fav="${esc(f.path)}" title="收藏">${m.fav?"⭐":"☆"}</button>
       <input type="checkbox" class="sel-box" data-sel="${esc(f.path)}" ${selected.has(f.path)?"checked":""} title="多选">
       <div class="overlay"><div class="ov-name" title="${esc(f.path)}">${esc(f.name)}</div>
         <div class="ov-rate">${rateStarsHTML(f.path,m.rating)}<span>${m.rating?m.rating+" 星":"未评分"}</span></div>
-        <div class="ov-ops"><button data-edit="${esc(f.path)}">分类/标签</button><button data-del="${esc(f.path)}">删除</button></div></div>
+        <div class="ov-ops"><button data-edit="${esc(f.path)}">分类/标签</button>${view.kind==="person"?`<button data-ai-remove-face="${esc(f.path)}" title="把这张图里的该人物移出，或拆成新人物">👤 移出</button>`:""}<button data-del="${esc(f.path)}">删除</button></div></div>
     </div>
     <div class="card-body">
       <div class="card-name" title="${esc(f.path)}">${esc(f.name)}</div>
@@ -3054,22 +3094,821 @@ document.addEventListener("keydown",e=>{
   e.preventDefault();openShortcuts();
 });
 
+/* =====================================================================
+   AI 模块：人脸分组 + 中文语义搜索（全部本地运行，模型点击才懒加载）
+   - 语义：Xenova/chinese-clip-vit-base-patch16（Transformers.js，q8 量化约 188MB）
+     AutoModel/AutoTokenizer/AutoProcessor，优先 WebGPU，失败回退 WASM。
+   - 人脸：@vladmandic/face-api（tinyFaceDetector + landmark68 + recognition，约 6.5MB）
+     128 维 descriptor，欧氏距离 ≤0.55 归入最近人物（与人物代表向量=成员质心比）。
+   - 结果存「秘密空间数据/ai-index.json」：
+     {version,items:{path:{size,mtime,clip:[512维],faces:[{box:[x,y,w,h]相对坐标,desc:[128维],person:id}],partial?}},
+      people:{id:{name,cover:{path,box}}},updated}
+     size/mtime 一致且完整的条目跳过（增量）；每 25 张/暂停/完成保存。
+   - 分析对象是 ensureThumb 的缩略图（图片 + 可播放视频封面），逐张后台跑，可暂停/继续，锁定即停。
+   ===================================================================== */
+const AI_CLIP_ID="Xenova/chinese-clip-vit-base-patch16";
+const AI_TRANSFORMERS_URL="https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2";
+const AI_FACE_JS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js";
+const AI_FACE_MODEL="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
+const AI_FACE_THRESHOLD=0.55;
+let aiIndex={version:1,items:{},people:{},updated:0};
+let aiIndexLoaded=false,aiIndexLoading=null,aiDirty=false,aiSaveChain=Promise.resolve();
+let aiSearchMode="name",aiScores=new Map(),aiScoresQuery="",aiTextCache=new Map(),aiSemanticSeq=0;
+let aiClip=null,aiFaceReady=false,aiClipLoading=null,aiFaceLoading=null,aiModelsLoading=false,aiClipTriedWasm=false;
+let aiRunning=false,aiPaused=false,aiGen=0,aiProgress={done:0,total:0,failed:0};
+let aiPersonReps=new Map(),aiCoverCache=new Map(),aiLastSidebarRender=0,aiPersonSeq=0;
+const aiSleep=ms=>new Promise(r=>setTimeout(r,ms));
+const aiRoundArr=(a,n=5)=>{const k=10**n;return Array.from(a,v=>Math.round(v*k)/k)};
+const aiEligible=f=>f.type==="image"||PLAYABLE.includes(f.ext);
+const aiItemDone=(f,item)=>!!(item&&item.size===f.size&&item.mtime===f.mtime&&!item.partial&&Array.isArray(item.clip)&&item.clip.length===512&&Array.isArray(item.faces));
+function aiEligibleCount(){let n=0;for(const f of files.values())if(aiEligible(f))n++;return n}
+function aiAnalyzedCount(){let n=0;for(const f of files.values()){if(!aiEligible(f))continue;const it=aiIndex.items[f.path];if(it&&Array.isArray(it.clip)&&it.clip.length===512)n++}return n}
+function aiTodoList(){return [...files.values()].filter(f=>aiEligible(f)&&!aiItemDone(f,aiIndex.items[f.path])).sort((a,b)=>b.mtime-a.mtime)}
+function aiSetState(t){const el=$("#ai-state");if(el)el.textContent=t||""}
+function aiUpdateButton(){
+  const btn=$("#btn-ai");if(!btn)return;
+  if(aiRunning)btn.textContent=aiPaused?"▶ 继续AI "+aiProgress.done+"/"+aiProgress.total:"⏸ 暂停AI "+aiProgress.done+"/"+aiProgress.total;
+  else if(aiModelsLoading)btn.textContent="🤖 模型加载中…";
+  else btn.textContent="🤖 AI分析";
+  btn.classList.toggle("toggle-on",aiRunning);
+}
+function aiMarkDirty(){aiDirty=true}
+
+/* ---------- ai-index.json 读写 ---------- */
+function loadAiIndex(){
+  if(aiIndexLoaded)return Promise.resolve(aiIndex);
+  if(aiIndexLoading)return aiIndexLoading;
+  aiIndexLoading=(async()=>{
+    try{
+      const fh=await dataDirHandle.getFileHandle("ai-index.json");
+      const j=JSON.parse(await (await fh.getFile()).text());
+      if(j&&typeof j==="object"&&j.items&&typeof j.items==="object"&&j.people&&typeof j.people==="object")aiIndex={version:1,items:j.items,people:j.people,updated:j.updated||0};
+    }catch(e){/* 还没有 AI 索引：空索引，等第一次 AI 分析生成 */}
+    aiIndexLoaded=true;aiIndexLoading=null;
+    aiCleanupPeople();aiBuildReps();aiUpdateButton();
+    if(aiAnalyzedCount())aiSetState("AI已分析 "+aiAnalyzedCount()+"/"+aiEligibleCount());
+    return aiIndex;
+  })();
+  return aiIndexLoading;
+}
+function saveAiIndex(){
+  if(!dataDirHandle||!aiIndexLoaded)return Promise.resolve();
+  aiIndex.updated=Date.now();
+  const snap=JSON.stringify(aiIndex),dh=dataDirHandle;
+  aiDirty=false;
+  aiSaveChain=aiSaveChain.then(async()=>{
+    try{
+      const fh=await dh.getFileHandle("ai-index.json",{create:true});
+      const w=await fh.createWritable();await w.write(snap);await w.close();
+    }catch(e){aiDirty=true;aiSetState("⚠️ AI索引保存失败");toast("保存 ai-index.json 失败："+e.message,6000)}
+  });
+  return aiSaveChain;
+}
+
+/* ---------- 人物统计 / 代表向量 / 聚类 ---------- */
+const aiPersonName=id=>(aiIndex.people[id]&&aiIndex.people[id].name)||"未命名人物";
+const aiIsUnnamed=p=>!p||!p.name||/^人物 \d+$/.test(p.name);
+function aiPeopleStats(){
+  const m=new Map();
+  for(const id of Object.keys(aiIndex.people))m.set(id,{id,files:new Set(),faces:0,cover:null,bestArea:-1});
+  for(const [path,item] of Object.entries(aiIndex.items)){
+    if(!files.has(path)||!item||!Array.isArray(item.faces))continue;
+    for(const face of item.faces){
+      const st=face&&face.person&&m.get(face.person);if(!st)continue;
+      st.faces++;st.files.add(path);
+      const area=face.box?face.box[2]*face.box[3]:0;
+      if(area>st.bestArea){st.bestArea=area;st.cover={path,box:face.box}}
+    }
+  }
+  for(const st of m.values()){
+    const saved=aiIndex.people[st.id]&&aiIndex.people[st.id].cover;
+    if(!st.cover&&saved&&files.has(saved.path))st.cover=saved;
+  }
+  return m;
+}
+function aiPathsForPerson(id){
+  const out=new Set();if(!id)return out;
+  for(const [path,item] of Object.entries(aiIndex.items)){
+    if(item&&Array.isArray(item.faces)&&item.faces.some(f=>f&&f.person===id))out.add(path);
+  }
+  return out;
+}
+function aiRepAdd(id,desc){
+  let r=aiPersonReps.get(id);
+  if(!r){r={centroid:new Float32Array(128),count:0};aiPersonReps.set(id,r)}
+  for(let i=0;i<128;i++)r.centroid[i]=(r.centroid[i]*r.count+(desc[i]||0))/(r.count+1);
+  r.count++;
+}
+function aiBuildReps(){
+  aiPersonReps=new Map();
+  for(const item of Object.values(aiIndex.items)){
+    if(!item||!Array.isArray(item.faces))continue;
+    for(const face of item.faces)if(face&&face.person&&Array.isArray(face.desc)&&face.desc.length===128)aiRepAdd(face.person,face.desc);
+  }
+}
+function aiDist(a,b){let s=0;for(let i=0;i<128;i++){const d=(a[i]||0)-(b[i]||0);s+=d*d}return Math.sqrt(s)}
+function aiNewPerson(path,box){
+  let maxN=0;
+  for(const p of Object.values(aiIndex.people)){const m=/^人物 (\d+)$/.exec(p.name||"");if(m)maxN=Math.max(maxN,+m[1])}
+  const id="p"+Date.now().toString(36)+(++aiPersonSeq).toString(36)+Math.floor(Math.random()*1e6).toString(36);
+  aiIndex.people[id]={name:"人物 "+(maxN+1),cover:path?{path,box}:null};
+  aiMarkDirty();
+  return id;
+}
+function aiAssignFace(desc,path,box){
+  let bestId=null,bestDist=Infinity;
+  for(const [id,r] of aiPersonReps){
+    if(!aiIndex.people[id]||!r.count)continue;
+    const d=aiDist(desc,r.centroid); // 与人物代表向量（成员质心）比，取最近
+    if(d<bestDist){bestDist=d;bestId=id}
+  }
+  const id=(bestId&&bestDist<=AI_FACE_THRESHOLD)?bestId:aiNewPerson(path,box);
+  aiRepAdd(id,desc);
+  const person=aiIndex.people[id],area=box?box[2]*box[3]:0;
+  const coverArea=person.cover&&person.cover.box?person.cover.box[2]*person.cover.box[3]:-1;
+  if(box&&(!person.cover||!files.has(person.cover.path)||area>coverArea)){person.cover={path,box};aiMarkDirty()}
+  return id;
+}
+function aiCleanupPeople(){
+  const used=new Set();
+  for(const item of Object.values(aiIndex.items))if(item&&Array.isArray(item.faces))for(const f of item.faces)if(f&&f.person)used.add(f.person);
+  for(const [id,p] of Object.entries(aiIndex.people))if(!used.has(id)&&aiIsUnnamed(p)){delete aiIndex.people[id];aiMarkDirty()}
+}
+/* 未命名小组合并建议（只建议，不强制）：质心距离 <0.5 的未命名人物对 */
+function aiMergeSuggestions(limit=5){
+  const stats=aiPeopleStats();
+  const cand=[...stats.values()]
+    .filter(s=>s.faces>0&&s.files.size<=10&&aiIsUnnamed(aiIndex.people[s.id])&&aiPersonReps.has(s.id))
+    .sort((a,b)=>a.files.size-b.files.size).slice(0,120);
+  const pairs=[];
+  for(let i=0;i<cand.length;i++)for(let j=i+1;j<cand.length;j++){
+    if(cand[i].files.size>5&&cand[j].files.size>5)continue;
+    const d=aiDist(aiPersonReps.get(cand[i].id).centroid,aiPersonReps.get(cand[j].id).centroid);
+    if(d<0.5)pairs.push({a:cand[i].id,b:cand[j].id,dist:d});
+  }
+  pairs.sort((x,y)=>x.dist-y.dist);
+  const used=new Set(),out=[];
+  for(const p of pairs){if(used.has(p.a)||used.has(p.b))continue;used.add(p.a);used.add(p.b);out.push(p);if(out.length>=limit)break}
+  return out;
+}
+function aiMergePeople(sourceId,targetId){
+  if(!sourceId||!targetId||sourceId===targetId||!aiIndex.people[sourceId]||!aiIndex.people[targetId])return false;
+  for(const item of Object.values(aiIndex.items)){
+    if(item&&Array.isArray(item.faces))for(const f of item.faces)if(f&&f.person===sourceId)f.person=targetId;
+  }
+  const src=aiIndex.people[sourceId],tgt=aiIndex.people[targetId];
+  if(aiIsUnnamed(tgt)&&!aiIsUnnamed(src))tgt.name=src.name;
+  if(!tgt.cover&&src.cover)tgt.cover=src.cover;
+  delete aiIndex.people[sourceId];
+  if(view.kind==="person"&&view.person===sourceId)view.person=targetId;
+  aiMarkDirty();aiBuildReps();
+  return true;
+}
+async function aiAfterPeopleChange(msg){
+  aiCleanupPeople();aiBuildReps();
+  await saveAiIndex();renderSidebar();applyFilter();
+  if(msg)toast(msg);
+}
+
+/* ---------- 人脸裁剪头像（缩略图 blob + box -> canvas dataURL，缓存） ---------- */
+function aiAvatarHTML(cover,size){
+  const st=size?' style="width:'+size+'px;height:'+size+'px"':"";
+  if(cover&&cover.path&&cover.box)return `<span class="ai-avatar"${st} data-ai-cover-path="${esc(cover.path)}" data-ai-cover-box="${cover.box.join(",")}">👤</span>`;
+  return `<span class="ai-avatar"${st}>👤</span>`;
+}
+async function aiFaceCropURL(path,box){
+  const key=path+"|"+box.join(",");
+  if(aiCoverCache.has(key))return aiCoverCache.get(key);
+  const f=files.get(path);if(!f)return null;
+  try{
+    const thumb=await ensureThumb(f);if(!thumb||!thumb.blob)return null;
+    const bmp=await createImageBitmap(thumb.blob);
+    const bw=box[2]*bmp.width,bh=box[3]*bmp.height;
+    const side=Math.min(Math.max(bw,bh)*1.7,bmp.width,bmp.height)||Math.min(bmp.width,bmp.height);
+    const cx=(box[0]+box[2]/2)*bmp.width,cy=(box[1]+box[3]/2)*bmp.height;
+    const sx=Math.min(Math.max(cx-side/2,0),Math.max(bmp.width-side,0));
+    const sy=Math.min(Math.max(cy-side/2,0),Math.max(bmp.height-side,0));
+    const cv=document.createElement("canvas");cv.width=cv.height=112;
+    cv.getContext("2d").drawImage(bmp,sx,sy,side,side,0,0,112,112);
+    bmp.close&&bmp.close();
+    const url=cv.toDataURL("image/jpeg",.85);
+    if(aiCoverCache.size>300)aiCoverCache.delete(aiCoverCache.keys().next().value);
+    aiCoverCache.set(key,url);
+    return url;
+  }catch(e){return null}
+}
+function fillAiAvatars(root){
+  (root||document).querySelectorAll("[data-ai-cover-path]").forEach(el=>{
+    if(el._aiFilled)return;el._aiFilled=1;
+    const box=el.dataset.aiCoverBox.split(",").map(Number);
+    aiFaceCropURL(el.dataset.aiCoverPath,box).then(url=>{
+      if(url&&el.isConnected){el.style.backgroundImage="url("+url+")";el.textContent=""}
+    });
+  });
+}
+
+/* ---------- 左侧「👤 人物」区 ---------- */
+function aiPeopleSidebarHTML(){
+  let h=`<div class="side-title">👤 人物 <span class="script">people</span><button class="btn ghost small" id="btn-ai-people-manage" style="margin-left:auto;padding:2px 10px" title="命名 / 合并 / 拆分人物">管理</button></div>`;
+  if(!aiIndexLoaded)return h+'<div style="font-size:.84rem;color:var(--ink-faint);padding:2px 10px">正在读取 AI 索引…</div>';
+  const stats=[...aiPeopleStats().values()].filter(s=>s.faces>0)
+    .sort((a,b)=>b.files.size-a.files.size||aiPersonName(a.id).localeCompare(aiPersonName(b.id),"zh"));
+  if(!stats.length)return h+'<div style="font-size:.84rem;color:var(--ink-faint);padding:2px 10px">还没有人物分组。点顶栏「🤖 AI分析」，会自动按脸把同一人归到一起。</div>';
+  const shown=stats.filter(s=>s.files.size>=2||!aiIsUnnamed(aiIndex.people[s.id])).slice(0,24);
+  h+=shown.map(s=>{
+    const on=view.kind==="person"&&view.person===s.id;
+    return `<div class="side-item ${on?"on":""}" data-ai-person="${s.id}" role="button" style="cursor:pointer" title="查看含「${esc(aiPersonName(s.id))}」的全部媒体">${aiAvatarHTML(s.cover)}<span class="ai-person-name">${esc(aiPersonName(s.id))}</span><span class="ops"><span data-ai-manage="${s.id}" title="命名 / 合并 / 拆分">⚙️</span></span><span class="cnt">${s.files.size}</span></div>`;
+  }).join("");
+  const rest=stats.length-shown.length;
+  if(rest>0)h+=`<button class="side-item" id="btn-ai-people-more"><span class="ai-person-name">还有 ${rest} 个人物（多为只出现 1 次）…</span><span class="cnt">${stats.length}</span></button>`;
+  return h;
+}
+function bindAiSidebar(){
+  const sidebar=$("#sidebar");if(!sidebar)return;
+  fillAiAvatars(sidebar);
+  const mg=$("#btn-ai-people-manage");if(mg)mg.onclick=()=>openPeopleManager(null);
+  const more=$("#btn-ai-people-more");if(more)more.onclick=()=>openPeopleManager(null);
+  sidebar.querySelectorAll("[data-ai-person]").forEach(el=>el.onclick=e=>{
+    if(e.target.dataset&&e.target.dataset.aiManage){openPeopleManager(e.target.dataset.aiManage);return}
+    view.kind="person";view.person=el.dataset.aiPerson;view.tag=null;
+    sidebar.classList.remove("open");renderSidebar();applyFilter();
+  });
+}
+
+/* ---------- 人物管理弹窗：命名 / 合并 / 拆分 / 移出 ---------- */
+function openPeopleManager(focusId){
+  const stats=aiPeopleStats();
+  const all=[...stats.values()].filter(s=>s.faces>0)
+    .sort((a,b)=>b.files.size-a.files.size||aiPersonName(a.id).localeCompare(aiPersonName(b.id),"zh"));
+  const sugg=aiMergeSuggestions();
+  let focusHTML="";
+  if(focusId&&aiIndex.people[focusId]){
+    const st=stats.get(focusId)||{files:new Set(),faces:0,cover:null};
+    const faces=[];
+    for(const [path,item] of Object.entries(aiIndex.items)){
+      if(!files.has(path)||!item||!Array.isArray(item.faces))continue;
+      item.faces.forEach((face,idx)=>{if(face&&face.person===focusId)faces.push({path,idx,face})});
+    }
+    const others=all.filter(s=>s.id!==focusId);
+    focusHTML=`<div class="stat-sec" style="margin-top:12px">
+      <h3>${aiAvatarHTML(st.cover,40)} ${esc(aiPersonName(focusId))} <span class="ai-note">${st.files.size} 个文件 · ${st.faces} 张脸</span></h3>
+      <label>命名</label>
+      <div style="display:flex;gap:8px"><input class="field" id="ai-person-name" value="${esc(aiIndex.people[focusId].name||"")}" placeholder="给这个人物起个名字" style="margin:0"><button class="btn small" id="ai-person-rename">保存名字</button><button class="btn ghost small" id="ai-person-view">查看媒体</button></div>
+      <label>合并到另一人物（本组全部脸移过去，本组消失）</label>
+      <div style="display:flex;gap:8px"><select class="field" id="ai-merge-target" style="margin:0">${others.map(s=>`<option value="${s.id}">${esc(aiPersonName(s.id))}（${s.files.size} 个文件）</option>`).join("")}</select><button class="btn ghost small" id="ai-merge-btn" ${others.length?"":"disabled"}>合并</button></div>
+      <label>本组人脸（误判可拆成新人物，或移出本组）${faces.length>100?"，只显示前 100 张":""}</label>
+      <div class="ai-face-list">${faces.slice(0,100).map(({path,idx,face})=>`
+        <div class="ai-person-row">${aiAvatarHTML({path,box:face.box})}
+          <div class="grow"><div class="nm" title="${esc(path)}">${esc(path.split("/").pop())}</div><div class="sub">${esc(path)}</div></div>
+          <button class="btn ghost small" data-ai-face-split="${esc(path)}" data-ai-face-idx="${idx}">拆为新人物</button>
+          <button class="btn ghost small" data-ai-face-remove="${esc(path)}" data-ai-face-idx="${idx}">移出本组</button>
+        </div>`).join("")||'<div class="ai-note">暂无</div>'}</div>
+    </div>`;
+  }
+  openModal(`<h2>👤 人物管理 <span class="script">people</span></h2>
+    <div class="ai-note">共 ${all.length} 个人物。点「管理」可命名、合并到另一人物、把误判的脸拆出/移出。分组结果存在 ai-index.json，不动原文件。</div>
+    ${sugg.length?`<div class="ai-suggest">💡 可能同一人（未命名小组合并建议，不自动合并）：<br>${sugg.map(p=>`${esc(aiPersonName(p.a))} ↔ ${esc(aiPersonName(p.b))}（距离 ${p.dist.toFixed(2)}）<button class="btn ghost small" data-ai-suggest-merge="${p.a}|${p.b}" style="margin-left:8px">合并</button>`).join("<br>")}</div>`:""}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn ghost small" id="ai-recluster" title="把未命名小人物（≤5个文件）的脸重新匹配到最近的其他人物，距离≤0.55 才移">↻ 重新聚类未命名小人物</button>
+      <input class="field" id="ai-people-search" placeholder="按名字筛选人物…" style="margin:0;flex:1;min-width:160px">
+    </div>
+    ${focusHTML}
+    <div class="ai-people-list" id="ai-people-list"></div>
+    <div class="modal-ops"><button class="btn" id="ai-people-close">关闭</button></div>`,true);
+  const renderList=q=>{
+    const list=all.filter(s=>!q||aiPersonName(s.id).toLowerCase().includes(q.toLowerCase())).slice(0,200);
+    $("#ai-people-list").innerHTML=list.map(s=>`
+      <div class="ai-person-row">${aiAvatarHTML(s.cover,40)}
+        <div class="grow"><div class="nm">${esc(aiPersonName(s.id))}</div><div class="sub">${s.files.size} 个文件 · ${s.faces} 张脸</div></div>
+        <button class="btn ghost small" data-ai-view-person="${s.id}">查看</button>
+        <button class="btn ghost small" data-ai-manage-person="${s.id}">管理</button>
+      </div>`).join("")||'<div class="ai-note">没有符合的人物</div>';
+    fillAiAvatars($("#modal-root"));
+    $$("#ai-people-list [data-ai-view-person]").forEach(b=>b.onclick=()=>{closeModal();view.kind="person";view.person=b.dataset.aiViewPerson;view.tag=null;renderSidebar();applyFilter()});
+    $$("#ai-people-list [data-ai-manage-person]").forEach(b=>b.onclick=()=>openPeopleManager(b.dataset.aiManagePerson));
+  };
+  renderList("");
+  fillAiAvatars($("#modal-root"));
+  $("#ai-people-search").oninput=e=>renderList(e.target.value.trim());
+  $("#ai-people-close").onclick=closeModal;
+  $$("[data-ai-suggest-merge]").forEach(b=>b.onclick=async()=>{
+    const [a,bb]=b.dataset.aiSuggestMerge.split("|");
+    const sa=stats.get(a),sb=stats.get(bb);
+    const src=(sa&&sb&&sa.files.size>sb.files.size)?bb:a,tgt=src===a?bb:a; // 小组合并进大组
+    if(aiMergePeople(src,tgt)){await aiAfterPeopleChange("已合并为「"+aiPersonName(tgt)+"」");openPeopleManager(focusId&&aiIndex.people[focusId]?focusId:null)}
+  });
+  $("#ai-recluster").onclick=async()=>{
+    const moved=aiReclusterUnnamed();
+    await aiAfterPeopleChange(moved?"重新聚类完成：移动了 "+moved+" 张脸":"重新聚类完成：没有可合并的未命名小人物");
+    openPeopleManager(focusId&&aiIndex.people[focusId]?focusId:null);
+  };
+  if(focusId&&aiIndex.people[focusId]){
+    $("#ai-person-rename").onclick=async()=>{
+      const name=$("#ai-person-name").value.trim();if(!name){toast("名字不能为空");return}
+      aiIndex.people[focusId].name=name;aiMarkDirty();
+      await aiAfterPeopleChange("已命名为「"+name+"」");openPeopleManager(focusId);
+    };
+    $("#ai-person-view").onclick=()=>{closeModal();view.kind="person";view.person=focusId;view.tag=null;renderSidebar();applyFilter()};
+    const mergeBtn=$("#ai-merge-btn");
+    if(mergeBtn)mergeBtn.onclick=async()=>{
+      const target=$("#ai-merge-target").value;if(!target)return;
+      if(!confirm("把「"+aiPersonName(focusId)+"」合并到「"+aiPersonName(target)+"」？本组全部脸移过去，本组消失。"))return;
+      if(aiMergePeople(focusId,target)){await aiAfterPeopleChange("已合并到「"+aiPersonName(target)+"」");openPeopleManager(target)}
+    };
+    $$("[data-ai-face-split]").forEach(b=>b.onclick=async()=>{
+      const item=aiIndex.items[b.dataset.aiFaceSplit],face=item&&item.faces[+b.dataset.aiFaceIdx];if(!face)return;
+      const nid=aiNewPerson(b.dataset.aiFaceSplit,face.box);face.person=nid;aiMarkDirty();
+      await aiAfterPeopleChange("已拆为新人物「"+aiPersonName(nid)+"」，可在管理里命名");
+      openPeopleManager(aiIndex.people[focusId]?focusId:nid);
+    });
+    $$("[data-ai-face-remove]").forEach(b=>b.onclick=async()=>{
+      const item=aiIndex.items[b.dataset.aiFaceRemove],face=item&&item.faces[+b.dataset.aiFaceIdx];if(!face)return;
+      face.person=null;face.excluded=true;aiMarkDirty();
+      await aiAfterPeopleChange("已移出本组（这张脸不再归入任何人物）");
+      openPeopleManager(aiIndex.people[focusId]?focusId:null);
+    });
+  }
+}
+function aiReclusterUnnamed(){
+  aiBuildReps();
+  const stats=aiPeopleStats();
+  const sources=[...stats.values()].filter(s=>s.faces>0&&s.files.size<=5&&aiIsUnnamed(aiIndex.people[s.id]))
+    .sort((a,b)=>a.files.size-b.files.size);
+  let moved=0;
+  for(const src of sources){
+    if(!aiIndex.people[src.id])continue;
+    for(const item of Object.values(aiIndex.items)){
+      if(!item||!Array.isArray(item.faces))continue;
+      for(const face of item.faces){
+        if(!face||face.person!==src.id||!Array.isArray(face.desc))continue;
+        let bestId=null,bestDist=Infinity;
+        for(const [id,r] of aiPersonReps){
+          if(id===src.id||!aiIndex.people[id]||!r.count)continue;
+          const d=aiDist(face.desc,r.centroid);
+          if(d<bestDist){bestDist=d;bestId=id}
+        }
+        if(bestId&&bestDist<=AI_FACE_THRESHOLD){face.person=bestId;aiRepAdd(bestId,face.desc);moved++;aiMarkDirty()}
+      }
+    }
+  }
+  aiCleanupPeople();aiBuildReps();
+  return moved;
+}
+/* 人物视图卡片悬停「👤 移出」：整张图里该人物的脸一起拆出/移出 */
+document.addEventListener("click",e=>{
+  const btn=e.target.closest&&e.target.closest("[data-ai-remove-face]");
+  if(!btn)return;
+  e.preventDefault();e.stopPropagation();
+  const path=btn.dataset.aiRemoveFace,pid=view.person;
+  if(!pid)return;
+  openModal(`<h2>👤 处理这张图里的人物</h2>
+    <div class="ai-note">文件：${esc(path)}<br>当前人物：${esc(aiPersonName(pid))}。如果这张图里其实是另一个人，选「拆为新人物」；如果根本不该归组，选「移出本组」。</div>
+    <div class="modal-ops">
+      <button class="btn ghost" id="ai-card-cancel">取消</button>
+      <button class="btn ghost" id="ai-card-remove">移出本组</button>
+      <button class="btn" id="ai-card-split">拆为新人物</button>
+    </div>`);
+  $("#ai-card-cancel").onclick=closeModal;
+  const apply=async mode=>{
+    const item=aiIndex.items[path];if(!item||!Array.isArray(item.faces)){closeModal();return}
+    const faces=item.faces.filter(f=>f&&f.person===pid);
+    if(!faces.length){closeModal();toast("这张图里没有该人物的脸记录");return}
+    if(mode==="split"){
+      const nid=aiNewPerson(path,faces[0].box);
+      faces.forEach(f=>f.person=nid);
+      closeModal();await aiAfterPeopleChange("已拆为新人物「"+aiPersonName(nid)+"」，左侧人物区可命名/合并");
+    }else{
+      faces.forEach(f=>{f.person=null;f.excluded=true});
+      closeModal();await aiAfterPeopleChange("已移出本组");
+    }
+    aiMarkDirty();saveAiIndex();
+  };
+  $("#ai-card-split").onclick=()=>apply("split");
+  $("#ai-card-remove").onclick=()=>apply("remove");
+});
+
+/* ---------- 模型加载（懒加载 + 下载确认 + 进度） ---------- */
+function aiConfirmLoad(opts){
+  const needClip=!aiClip,needFace=opts.needFace&&!aiFaceReady;
+  if(!needClip&&!needFace){opts.onOk();return}
+  openModal(`<h2>🤖 ${esc(opts.action)}</h2>
+    <div class="ai-note" style="font-size:.92rem;color:var(--ink-soft)">
+    首次使用需要联网下载本地 AI 模型，之后浏览器缓存，不用重复下载：
+    <ul style="margin:8px 0;padding-left:20px;line-height:2">
+      ${needClip?"<li>中文语义模型 Chinese-CLIP（q8 量化）约 <b>188MB</b></li>":""}
+      ${needFace?"<li>人脸识别模型约 <b>6.5MB</b></li>":""}
+    </ul>
+    模型只在你这台电脑本地运行（优先用显卡 WebGPU，没有则用 WASM、会较慢），<b>图片/视频不会上传</b>。
+    分析对象是已有缩略图（图片 + 可播放视频封面），结果存到硬盘「秘密空间数据/ai-index.json」。
+    文件很多时可能要跑较久，可以随时暂停，锁定即停，已完成的部分会保存。</div>
+    <div class="modal-ops"><button class="btn ghost" id="ai-confirm-cancel">取消</button><button class="btn" id="ai-confirm-ok">下载并开始</button></div>`);
+  $("#ai-confirm-cancel").onclick=closeModal;
+  $("#ai-confirm-ok").onclick=()=>{closeModal();opts.onOk()};
+}
+function aiProgressCallback(label){
+  const byFile=new Map();
+  return e=>{
+    if(!e)return;
+    if(e.file&&(e.loaded!=null||e.total!=null)){
+      byFile.set(e.file,{loaded:e.loaded||0,total:e.total||0});
+      let l=0,t=0;for(const v of byFile.values()){l+=v.loaded;t+=v.total}
+      aiSetState("下载"+label+"模型 "+(t?Math.round(l/t*100):0)+"%（"+fmtSize(l)+(t?"/"+fmtSize(t):"")+"）");
+    }else if(e.status==="ready"||e.status==="done")aiSetState(label+"模型文件就绪…");
+  };
+}
+function aiLoadClip(){
+  if(aiClip)return Promise.resolve(aiClip);
+  if(aiClipLoading)return aiClipLoading;
+  aiClipLoading=(async()=>{
+    aiModelsLoading=true;aiUpdateButton();
+    try{
+      aiSetState("加载语义模型库…");
+      const lib=await import(AI_TRANSFORMERS_URL);
+      try{lib.env.allowLocalModels=false;lib.env.useBrowserCache=true}catch(e){}
+      const progress=aiProgressCallback("语义");
+      aiSetState("下载语义分词器…");
+      const tokenizer=await lib.AutoTokenizer.from_pretrained(AI_CLIP_ID,{progress_callback:progress});
+      const processor=await lib.AutoProcessor.from_pretrained(AI_CLIP_ID,{progress_callback:progress});
+      let gpuOk=false;
+      try{gpuOk=!!(navigator.gpu&&await navigator.gpu.requestAdapter())}catch(e){}
+      let model=null,device="wasm";
+      if(gpuOk){
+        try{
+          aiSetState("加载语义模型（WebGPU）…");
+          model=await lib.AutoModel.from_pretrained(AI_CLIP_ID,{dtype:"q8",device:"webgpu",progress_callback:progress});
+          device="webgpu";
+        }catch(e){console.warn("WebGPU 加载语义模型失败，回退 WASM",e);toast("WebGPU 加载语义模型失败，已回退 WASM（较慢）",6000)}
+      }
+      if(!model){
+        if(!gpuOk)toast("无可用 WebGPU，语义模型改用 WASM 运行，会较慢",6000);
+        aiSetState("加载语义模型（WASM，较慢）…");
+        model=await lib.AutoModel.from_pretrained(AI_CLIP_ID,{dtype:"q8",device:"wasm",progress_callback:progress});
+        device="wasm";aiClipTriedWasm=true;
+      }
+      aiClip={lib,model,tokenizer,processor,device,imageMode:"",textMode:"",dummyText:null,dummyImage:null};
+      aiSetState("语义模型就绪（"+device+"）");
+      return aiClip;
+    }catch(e){
+      aiSetState("⚠️ 语义模型加载失败");
+      toast("语义模型下载/加载失败："+(e&&e.message||e)+"。现有浏览功能不受影响，检查网络后可重试。",8000);
+      throw e;
+    }finally{aiModelsLoading=false;aiClipLoading=null;aiUpdateButton()}
+  })();
+  return aiClipLoading;
+}
+async function aiClipFallbackWasm(){
+  if(!aiClip||aiClip.device==="wasm"||aiClipTriedWasm)return false;
+  aiClipTriedWasm=true;
+  try{
+    toast("WebGPU 推理失败，语义模型回退 WASM 重试（较慢）",6000);
+    aiSetState("语义模型回退 WASM…");
+    try{aiClip.model.dispose&&await aiClip.model.dispose()}catch(e){}
+    aiClip.model=await aiClip.lib.AutoModel.from_pretrained(AI_CLIP_ID,{dtype:"q8",device:"wasm",progress_callback:aiProgressCallback("语义")});
+    aiClip.device="wasm";aiClip.imageMode="";aiClip.textMode="";aiClip.dummyText=null;aiClip.dummyImage=null;
+    aiSetState("语义模型就绪（wasm）");
+    return true;
+  }catch(e){toast("语义模型回退 WASM 也失败："+(e&&e.message||e),8000);return false}
+}
+function aiLoadFace(){
+  if(aiFaceReady)return Promise.resolve(true);
+  if(aiFaceLoading)return aiFaceLoading;
+  aiFaceLoading=(async()=>{
+    aiModelsLoading=true;aiUpdateButton();
+    try{
+      aiSetState("下载人脸模型…");
+      if(!window.faceapi){
+        await new Promise((res,rej)=>{
+          const s=document.createElement("script");
+          s.src=AI_FACE_JS;s.onload=res;s.onerror=()=>rej(new Error("人脸模型脚本下载失败"));
+          document.head.appendChild(s);
+        });
+      }
+      const fa=window.faceapi;
+      if(!fa||!fa.nets)throw new Error("人脸模型库加载异常");
+      await Promise.all([
+        fa.nets.tinyFaceDetector.loadFromUri(AI_FACE_MODEL),
+        fa.nets.faceLandmark68Net.loadFromUri(AI_FACE_MODEL),
+        fa.nets.faceRecognitionNet.loadFromUri(AI_FACE_MODEL),
+      ]);
+      aiFaceReady=true;
+      aiSetState("人脸模型就绪");
+      return true;
+    }catch(e){
+      aiSetState("⚠️ 人脸模型加载失败");
+      toast("人脸模型下载/加载失败："+(e&&e.message||e)+"。现有浏览功能不受影响，检查网络后可重试。",8000);
+      throw e;
+    }finally{aiModelsLoading=false;aiFaceLoading=null;aiUpdateButton()}
+  })();
+  return aiFaceLoading;
+}
+
+/* ---------- CLIP embedding 提取（兼容不同输出键/调用方式） ---------- */
+function aiNormalize(v){
+  let s=0;for(const x of v)s+=x*x;
+  s=Math.sqrt(s)||1;
+  return v.map(x=>x/s);
+}
+function aiVecFromTensor(t){
+  if(!t)return null;
+  if(Array.isArray(t)){
+    const flat=t.flat(Infinity).map(Number);
+    if(flat.length===512)return flat;
+    if(flat.length>512&&flat.length%512===0)return flat.slice(0,512);
+    return null;
+  }
+  const data=t.data,dims=t.dims||t.shape;
+  if(data&&typeof data.length==="number"){
+    if(dims&&dims.length>2)return null; // last_hidden_state 之类序列输出不是投影 embedding
+    const last=dims&&dims.length?dims[dims.length-1]:data.length;
+    if(last!==512)return null; // 只接受 512 维投影空间（pooler 的 768 维等直接拒绝，换下一种调用方式）
+    return Array.from(data.slice(0,512));
+  }
+  return null;
+}
+function aiTensorVec(out,keys){
+  if(!out||typeof out!=="object")return null;
+  for(const k of keys){
+    const v=aiVecFromTensor(out[k]);
+    if(v)return aiNormalize(v);
+  }
+  const direct=aiVecFromTensor(out);
+  return direct?aiNormalize(direct):null;
+}
+async function aiClipImage(blob,canvas){
+  const c=await aiLoadClip();
+  let image;
+  try{image=c.lib.RawImage.fromCanvas?c.lib.RawImage.fromCanvas(canvas):await c.lib.RawImage.fromBlob(blob)}
+  catch(e){image=await c.lib.RawImage.fromBlob(blob)}
+  const inputs=await c.processor(image);
+  const modes=c.imageMode?[c.imageMode]:["get","forward","both"];
+  let lastErr=null;
+  for(const mode of modes){
+    try{
+      let out;
+      if(mode==="get"){
+        if(typeof c.model.get_image_features!=="function")continue;
+        out=await c.model.get_image_features(inputs);
+      }else if(mode==="forward"){
+        out=await c.model(inputs);
+      }else{
+        if(!c.dummyText)c.dummyText=c.tokenizer(["照片"],{padding:true,truncation:true});
+        out=await c.model({...c.dummyText,...inputs});
+      }
+      const v=aiTensorVec(out,["image_embeds","image_embed","image_features","image_feature","pooler_output"]);
+      if(v){c.imageMode=mode;return v}
+      lastErr=new Error("模型输出里没找到 512 维 image embedding（键："+Object.keys(out||{}).join(",")+"）");
+    }catch(e){
+      lastErr=e;
+      if(c.device==="webgpu"&&await aiClipFallbackWasm())return aiClipImage(blob,canvas);
+    }
+  }
+  throw lastErr||new Error("语义图片向量提取失败");
+}
+async function aiClipText(text){
+  const c=await aiLoadClip();
+  const inputs=c.tokenizer([text],{padding:true,truncation:true});
+  const modes=c.textMode?[c.textMode]:["get","forward","both"];
+  let lastErr=null;
+  for(const mode of modes){
+    try{
+      let out;
+      if(mode==="get"){
+        if(typeof c.model.get_text_features!=="function")continue;
+        out=await c.model.get_text_features(inputs);
+      }else if(mode==="forward"){
+        out=await c.model(inputs);
+      }else{
+        if(!c.dummyImage)c.dummyImage={pixel_values:new c.lib.Tensor("float32",new Float32Array(3*224*224),[1,3,224,224])};
+        out=await c.model({...inputs,...c.dummyImage});
+      }
+      const v=aiTensorVec(out,["text_embeds","text_embed","text_features","text_feature","pooler_output"]);
+      if(v){c.textMode=mode;return v}
+      lastErr=new Error("模型输出里没找到 512 维 text embedding（键："+Object.keys(out||{}).join(",")+"）");
+    }catch(e){
+      lastErr=e;
+      if(c.device==="webgpu"&&await aiClipFallbackWasm())return aiClipText(text);
+    }
+  }
+  throw lastErr||new Error("语义文本向量提取失败");
+}
+const aiDot=(a,b)=>{let s=0;for(let i=0;i<512;i++)s+=(a[i]||0)*(b[i]||0);return s};
+
+/* ---------- 人脸检测 ---------- */
+async function aiDetectFaces(canvas){
+  const fa=window.faceapi;
+  const opts=new fa.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:0.5});
+  const res=await fa.detectAllFaces(canvas,opts).withFaceLandmarks().withFaceDescriptors();
+  return res.map(r=>{
+    const b=r.detection.box;
+    return {
+      box:aiRoundArr([b.x/canvas.width,b.y/canvas.height,b.width/canvas.width,b.height/canvas.height],4),
+      desc:aiRoundArr(r.descriptor,5),
+      person:null,
+    };
+  });
+}
+
+/* ---------- 后台逐张分析 ---------- */
+async function aiAnalyzeOne(f){
+  const thumb=await ensureThumb(f);
+  if(!thumb||!thumb.blob)throw new Error("无缩略图（文件可能损坏或视频无法解码）");
+  const bmp=await createImageBitmap(thumb.blob);
+  const canvas=document.createElement("canvas");
+  canvas.width=bmp.width;canvas.height=bmp.height;
+  canvas.getContext("2d").drawImage(bmp,0,0);
+  bmp.close&&bmp.close();
+  let clip=null,faces=null;
+  const errors=[];
+  if(aiClip){try{clip=await aiClipImage(thumb.blob,canvas)}catch(e){errors.push("语义："+(e&&e.message||e))}}
+  if(aiFaceReady){try{faces=await aiDetectFaces(canvas)}catch(e){errors.push("人脸："+(e&&e.message||e))}}
+  if(!clip&&!faces)throw new Error(errors.join("；")||"模型未就绪");
+  const assigned=(faces||[]).map(face=>({...face,person:aiAssignFace(face.desc,f.path,face.box)}));
+  const item={size:f.size,mtime:f.mtime,clip:clip?aiRoundArr(clip,5):[],faces:assigned};
+  if(errors.length||!clip||!aiFaceReady)item.partial=true; // 部分失败：下次增量分析会重试这一张
+  aiIndex.items[f.path]=item;
+  aiMarkDirty();
+  return {partial:!!item.partial,error:errors.join("；")};
+}
+async function aiStartAnalysis(){
+  if(aiRunning){
+    aiPaused=!aiPaused;
+    aiUpdateButton();
+    aiSetState(aiPaused?"AI分析已暂停 "+aiProgress.done+"/"+aiProgress.total:"AI分析继续…");
+    if(aiPaused){await saveAiIndex();aiBuildReps();renderSidebar()}
+    return;
+  }
+  if(aiModelsLoading){toast("AI 模型正在加载，请稍等");return}
+  await loadAiIndex();
+  const todo=aiTodoList();
+  if(!todo.length){
+    toast("AI 分析已全部完成：已分析 "+aiAnalyzedCount()+" 个文件，没有新增/变化的");
+    aiSetState("AI已分析 "+aiAnalyzedCount()+"/"+aiEligibleCount());
+    aiUpdateButton();
+    return;
+  }
+  aiConfirmLoad({needFace:true,action:"AI分析（人脸分组 + 中文语义）",onOk:()=>aiRunAnalysis(todo)});
+}
+async function aiRunAnalysis(todo){
+  if(aiRunning)return;
+  aiRunning=true;aiPaused=false;
+  const gen=++aiGen;
+  aiProgress={done:0,total:todo.length,failed:0};
+  aiUpdateButton();
+  let clipOk=false,faceOk=false;
+  try{await aiLoadClip();clipOk=true}catch(e){}
+  if(gen!==aiGen){aiRunning=false;aiUpdateButton();return}
+  try{await aiLoadFace();faceOk=true}catch(e){}
+  if(gen!==aiGen){aiRunning=false;aiUpdateButton();return}
+  if(!clipOk&&!faceOk){
+    aiRunning=false;aiUpdateButton();
+    toast("AI 模型都没加载成功，已取消分析，现有功能不受影响",7000);
+    return;
+  }
+  if(!clipOk||!faceOk)toast("部分模型加载失败，本次先做"+(clipOk?"语义分析":"人脸分组")+"，缺失部分下次点 AI 分析会重试",7000);
+  aiBuildReps();
+  let sinceSave=0;
+  for(const f of todo){
+    while(aiPaused&&gen===aiGen)await aiSleep(300);
+    if(gen!==aiGen)return; // 已锁定：aiStopForLock 已保存并清空
+    if(files.has(f.path)&&!aiItemDone(f,aiIndex.items[f.path])){
+      try{
+        const r=await aiAnalyzeOne(f);
+        if(r.partial){aiProgress.failed++;if(r.error)console.warn("AI 部分失败",f.path,r.error)}
+      }catch(e){
+        aiProgress.failed++;
+        console.warn("AI 分析失败",f.path,e);
+        const old=aiIndex.items[f.path];
+        aiIndex.items[f.path]={size:f.size,mtime:f.mtime,clip:(old&&old.clip)||[],faces:(old&&old.faces)||[],partial:true};
+        aiMarkDirty();
+      }
+    }
+    aiProgress.done++;sinceSave++;
+    aiSetState("AI分析 "+aiProgress.done+"/"+aiProgress.total+(aiProgress.failed?"（失败/部分 "+aiProgress.failed+"）":"")+" · "+(aiClip?aiClip.device:"无语义模型"));
+    aiUpdateButton();
+    if(sinceSave>=25){
+      sinceSave=0;
+      await saveAiIndex();
+      if(Date.now()-aiLastSidebarRender>4000){aiLastSidebarRender=Date.now();renderSidebar()}
+    }
+    await aiSleep(0); // 让路给浏览/滚动
+  }
+  aiRunning=false;aiPaused=false;
+  aiCleanupPeople();aiBuildReps();
+  await saveAiIndex();
+  renderSidebar();aiUpdateButton();
+  aiSetState("AI分析完成 "+aiAnalyzedCount()+"/"+aiEligibleCount());
+  toast("AI 分析完成：本次 "+aiProgress.done+" 个，失败/部分 "+aiProgress.failed+" 个；已分析 "+aiAnalyzedCount()+" 个，人物 "+Object.keys(aiIndex.people).length+" 个",7000);
+  const sugg=aiMergeSuggestions();
+  if(sugg.length)toast("发现 "+sugg.length+" 组未命名人物可能同一人，可在左侧「人物 · 管理」里确认合并（不自动合并）",8000);
+  if(aiSearchMode==="semantic"&&$("#search").value.trim())aiSemanticSearch($("#search").value);
+}
+function aiStopForLock(){
+  aiGen++;aiSemanticSeq++;
+  aiRunning=false;aiPaused=false;
+  if(aiDirty&&dataDirHandle&&aiIndexLoaded){
+    const snap=JSON.stringify({...aiIndex,updated:Date.now()}),dh=dataDirHandle;
+    aiSaveChain=aiSaveChain.then(async()=>{
+      try{const fh=await dh.getFileHandle("ai-index.json",{create:true});const w=await fh.createWritable();await w.write(snap);await w.close()}catch(e){}
+    });
+  }
+  aiIndex={version:1,items:{},people:{},updated:0};
+  aiIndexLoaded=false;aiIndexLoading=null;aiDirty=false;
+  aiScores.clear();aiScoresQuery="";aiTextCache.clear();aiPersonReps.clear();aiCoverCache.clear();
+  if(view.kind==="person")view.kind="all";
+  view.person=null;
+  aiSetState("");aiUpdateButton();
+}
+
+/* ---------- 语义搜索 ---------- */
+function aiSyncSearchModeUI(){
+  $("#search-mode-name").classList.toggle("on",aiSearchMode==="name");
+  $("#search-mode-semantic").classList.toggle("on",aiSearchMode==="semantic");
+  $("#search").placeholder=aiSearchMode==="semantic"?"语义搜索：输入中文描述，如「海边日落」…":"搜索文件名 / 标签 / 说明…";
+}
+function aiSetSearchMode(mode){
+  if(view.tab!=="media"&&mode==="semantic"){toast("语义搜索只用于本地媒体，先切到「本地媒体」");return}
+  aiSearchMode=mode;
+  aiSyncSearchModeUI();
+  if(mode==="semantic"){
+    shuffleOn=false;
+    const q=$("#search").value.trim();
+    if(q)aiSemanticSearch(q);
+    else{toast("语义模式：输入中文描述内容，如「海边日落」「穿红裙子的女孩」，回车搜索全库（保留图片/视频筛选）",5000);applyFilter()}
+  }else{
+    aiScores.clear();aiScoresQuery="";aiSemanticSeq++;
+    applyFilter();
+  }
+}
+async function aiSemanticSearch(rawQ){
+  const q=(rawQ||"").trim();
+  if(!q||aiSearchMode!=="semantic"||view.tab!=="media")return;
+  const seq=++aiSemanticSeq;
+  await loadAiIndex();
+  if(seq!==aiSemanticSeq)return;
+  const analyzed=aiAnalyzedCount(),total=aiEligibleCount();
+  if(!analyzed){
+    aiScores.clear();aiScoresQuery="";
+    applyFilter();
+    toast("还没有已分析文件：先点顶栏「🤖 AI分析」完成分析，再用语义搜索",7000);
+    return;
+  }
+  const run=async()=>{
+    try{
+      aiSetState("语义搜索中…");
+      let vec=aiTextCache.get(q);
+      if(!vec){vec=await aiClipText(q);aiTextCache.set(q,vec)}
+      if(seq!==aiSemanticSeq||aiSearchMode!=="semantic")return;
+      const scores=new Map();
+      for(const f of files.values()){
+        if(!aiEligible(f))continue;
+        const item=aiIndex.items[f.path];
+        if(item&&Array.isArray(item.clip)&&item.clip.length===512)scores.set(f.path,aiDot(vec,item.clip));
+      }
+      aiScores=scores;aiScoresQuery=q;
+      aiSetState("语义已分析 "+analyzed+"/"+total);
+      applyFilter();
+      if(analyzed<total)toast("语义搜索范围：已分析 "+analyzed+"/"+total+" 个文件（未分析的不在结果里），点「🤖 AI分析」可补齐",5000);
+    }catch(e){
+      if(seq===aiSemanticSeq){aiSetState("⚠️ 语义搜索失败");toast("语义搜索失败："+(e&&e.message||e),7000);applyFilter()}
+    }
+  };
+  if(!aiClip){applyFilter();aiConfirmLoad({needFace:false,action:"语义搜索",onOk:run})}
+  else run();
+}
+
+/* ---------- AI 顶栏/搜索绑定 ---------- */
+$("#btn-ai").onclick=aiStartAnalysis;
+$("#search-mode-name").onclick=()=>aiSetSearchMode("name");
+$("#search-mode-semantic").onclick=()=>aiSetSearchMode("semantic");
+$("#search").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&aiSearchMode==="semantic"&&view.tab==="media"){
+    e.preventDefault();
+    clearTimeout(searchTimer);
+    aiSemanticSearch($("#search").value);
+  }
+});
+aiUpdateButton();
+
 /* ---------- 顶栏 ---------- */
 function switchTab(tab){
-  view.tab=tab;view.kind="all";view.tag=null;
+  view.tab=tab;view.kind="all";view.tag=null;view.person=null;
+  if(tab==="bookmarks"&&aiSearchMode==="semantic"){aiSearchMode="name";aiScores.clear();aiScoresQuery="";aiSyncSearchModeUI()}
   $("#tab-media").classList.toggle("on",tab==="media");
   $("#tab-bookmarks").classList.toggle("on",tab==="bookmarks");
   renderSidebar();applyFilter();
 }
 $("#tab-media").onclick=()=>switchTab("media");
 $("#tab-bookmarks").onclick=()=>switchTab("bookmarks");
-let searchTimer;$("#search").oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(applyFilter,250)};
+let searchTimer;$("#search").oninput=()=>{clearTimeout(searchTimer);
+  if(aiSearchMode==="semantic"&&view.tab==="media")searchTimer=setTimeout(()=>aiSemanticSearch($("#search").value),700); // 语义：防抖后算文本向量再排序
+  else searchTimer=setTimeout(applyFilter,250)};
 $("#sort").onchange=()=>{shuffleOn=false;applyFilter()};
 $("#rating-filter").onchange=e=>{view.rating=+e.target.value;applyFilter()};
 $$("#type-filter button").forEach(b=>b.onclick=()=>{view.type=b.dataset.type;renderSidebar();applyFilter()});
 $("#btn-rescan").onclick=()=>scan();
 $("#btn-menu").onclick=()=>$("#sidebar").classList.toggle("open");
 function lockApp(hint){
+  aiStopForLock(); // 锁定即停 AI 分析并保存已完成部分，清空内存中的 AI 索引/分数
   closeQuickPreview();
   if(viewerVideoEl)try{viewerVideoEl.pause()}catch(e){}
   stopPreview();
@@ -3126,6 +3965,7 @@ $("#btn-unlock").onclick=async()=>{
   $("#pass1").value="";
   const hasCache=await loadIndexCache();
   renderSidebar();applyFilter();
+  loadAiIndex().then(()=>{if(!$("#app").classList.contains("hidden")){renderSidebar();if(view.kind==="person"||aiSearchMode==="semantic")applyFilter()}}); // 解锁后才读 AI 索引（人物列表/语义可用，模型仍懒加载）
   if(hasCache){setSync("同步中…");scan({background:true})}
   else await scan();
 };
