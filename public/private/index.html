@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>秘密空间 · 本地媒体库</title>
 <script>try{if(localStorage.getItem("pichhome_private_theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -495,7 +498,7 @@ html[data-theme="dark"] ::-webkit-scrollbar-track{background:var(--paper-soft)}
 <div id="app" class="hidden">
   <div class="topbar">
     <button class="btn ghost small" id="btn-menu">☰ 分类</button>
-    <h1>🔒 秘密空间</h1><span class="script">private</span>
+    <h1>🔒 秘密空间</h1><span class="script">private</span><span class="save-state" id="page-version" title="页面版本：确认是否已刷新到最新版（梯队 q4 优先）">v2026.12.13-q4</span>
     <div class="tabs">
       <button id="tab-media" class="on">本地媒体</button>
       <button id="tab-bookmarks">网址收藏</button>
@@ -3637,8 +3640,9 @@ document.addEventListener("keydown",e=>{
    - 语义：jinaai/jina-clip-v2（Transformers.js AutoModel+AutoProcessor，1024 维 l2norm 全量不截断，512 输入）
      加载梯队按 shader-f16 检测分流：fp16/q4f16 必须有 WebGPU shader-f16 特性，NVIDIA 独显在浏览器里默认没有、页面无法开启，
      无此特性时试它们必然失败且白下载几 GB，故启动先检测 adapter.features.has("shader-f16")：
-       有 → WebGPU fp16（约1.65GB，效果优先）→ WebGPU q4 → WebGPU fp32（约3.3GB）→ WASM q8
-       无 → 直接 WebGPU q4（4bit 权重+fp32 计算，官方示例 dtype，不需要 shader-f16）→ WebGPU fp32 → WASM q8
+       恒定 q4 优先：WebGPU q4（4bit 权重+fp32 计算，官方示例 dtype，不需要 shader-f16，约821MB）
+       → 仅独显且有 shader-f16 时 WebGPU fp16（约1.65GB）→ WebGPU fp32（约3.3GB）→ WASM q8
+       q4f16 不在梯队（核显/独显实测均 Gather zero-sized 失败）
      WebGPU q8 不在梯队：8bit MatMulNBits 在 WebGPU 不支持，必然失败。请求 adapter 用 high-performance 并显示实际 GPU。
      每级加载后预热推理（优先单塔直喂：图像只跑视觉塔、文本只跑文本塔，绕开 561M dummy 文本塔；不支持才双塔 dummy），失败记录原因自动降级；已下载走浏览器缓存。分析输入用 480 缩略图（模型内缩到 512，足够），
      语义向量按 16 张一批推理（失败自动对半拆批）；旧模型向量检测到自动作废（人脸保留），需重新全量分析。
@@ -4345,14 +4349,22 @@ async function aiProbeGpu(lib){
 }
 function aiGpuSuffix(){return aiGpuInfo?(" · GPU: "+aiGpuInfo.desc+(aiGpuInfo.ok?(" · shader-f16:"+(aiGpuInfo.shaderF16?"有":"无")):"")):""}
 function aiShowDiag(title){
-  const lines=[title,"","浏览器: "+navigator.userAgent,
+  const ver=(document.getElementById("page-version")||{}).textContent||"未知";
+  const lines=[title,"","页面版本: "+ver+"（梯队应为 q4 优先；若诊断里出现 q4f16 说明是旧版页面，请 Ctrl+F5 强刷）","浏览器: "+navigator.userAgent,
     "GPU: "+(aiGpuInfo?aiGpuInfo.desc:"未探测"),
     "shader-f16: "+(aiGpuInfo?(aiGpuInfo.shaderF16?"支持":"不支持"):"?"),
     "maxBufferSize: "+(aiGpuInfo&&aiGpuInfo.maxBufferMB?aiGpuInfo.maxBufferMB+"MB":"?"),
     "maxStorageBufferBindingSize: "+(aiGpuInfo&&aiGpuInfo.maxStorageMB?aiGpuInfo.maxStorageMB+"MB":"?"),
     "当前后端: "+(aiClip?aiClip.backend:"无"),"","各梯队失败原因（原文）:",
     ...(aiClipFailures.length?aiClipFailures:["（无）"]),"",
-    "提示: 若 GPU 显示核显而非独显，去 Windows 设置→系统→屏幕→图形，把浏览器设为「高性能」后重启浏览器再试。"];
+    ...(aiGpuInfo&&aiGpuInfo.ok&&!aiGpuInfo.discrete?[
+      "⚠️ powerPreference 已请求高性能独显，但浏览器仍给了核显（"+aiGpuInfo.desc+"），页面无法强制切换。请手动指定：",
+      "1) Windows 设置 → 系统 → 屏幕 → 图形（或搜索「图形设置」）",
+      "2) 「添加应用」选桌面应用 → 浏览 → 选中 Chrome（chrome.exe）→ 添加",
+      "3) 点 Chrome 的「选项」→ 选「高性能」（应显示 RTX 5060）→ 保存",
+      "4) 完全退出 Chrome（所有窗口+后台进程）后重新打开，再进秘密空间点 AI 分析",
+      "5) 另确认 chrome://settings/system 里「使用图形加速」已开启；状态栏 GPU 显示 nvidia/rtx 即生效"
+    ]:["提示: GPU 为独显或无 WebGPU；若仍失败把本诊断发给 Muse。"])];
   const text=lines.join("\n");
   openModal(`<h2>🩺 AI 模型诊断</h2>
     <textarea id="ai-diag-text" readonly style="width:100%;height:300px;font-size:.8rem;line-height:1.6;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--paper-soft);color:var(--ink)">${esc(text)}</textarea>
@@ -4369,25 +4381,31 @@ async function aiClipWarmup(lib,model,processor,tokenizer){
   // 优先单塔直喂（只跑需要的塔）：图像 model({pixel_values})、文本 model(tokenizer(...))。
   // 之前双塔 dummy 每批都要重算 561M 文本塔，是慢的主因之一。单塔不支持才回退双塔 dummy
   //（双塔图缺一塔输入会拿 zero-sized 张量 Gather_1 报错，故 dummy 必须等量喂）。
-  let imageMode="dual",textMode="dual";
+  let imageMode="dual",textMode="dual";const singleErrs=[];
   const ip=processor&&(processor.image_processor||processor.feature_extractor);
   if(ip){
     try{
       const pi=await ip([aiDummyImage(lib)]);
       const out=await model({pixel_values:pi.pixel_values});
       if(aiTensorVec(out,["l2norm_image_embeddings","image_embeddings"]))imageMode="single";
-    }catch(e){console.warn("单塔图像预热失败，回退双塔 dummy",e)}
+    }catch(e){singleErrs.push("单塔图像："+(e&&e.message||e));console.warn("单塔图像预热失败，同后端回退双塔 dummy 重试",e)}
   }
   if(tokenizer){
     try{
       const ti=tokenizer(["a"],{padding:true,truncation:true});
       const out=await model(ti);
       if(aiTensorVec(out,["l2norm_text_embeddings","text_embeddings"]))textMode="single";
-    }catch(e){console.warn("单塔文本预热失败，回退双塔 dummy",e)}
+    }catch(e){singleErrs.push("单塔文本："+(e&&e.message||e));console.warn("单塔文本预热失败，同后端回退双塔 dummy 重试",e)}
   }
   if(imageMode!=="single"||textMode!=="single"){
-    const inputs=await processor(["a"],[aiDummyImage(lib)],{padding:true,truncation:true});
-    const out=await model(inputs);
+    // 单塔失败不判后端死刑：同一 session 双塔 dummy 等量喂两塔重试，成功即以双塔模式运行
+    let out;
+    try{
+      const inputs=await processor(["a"],[aiDummyImage(lib)],{padding:true,truncation:true});
+      out=await model(inputs);
+    }catch(e){
+      throw new Error("双塔 dummy 预热也失败："+(e&&e.message||e)+(singleErrs.length?"（单塔先行失败："+singleErrs.join("；")+"）":""));
+    }
     if(!aiTensorVec(out,["l2norm_text_embeddings","text_embeddings"]))
       throw new Error("预热输出无 text embedding（键："+Object.keys(out||{}).join(",")+"）");
     if(!aiTensorVec(out,["l2norm_image_embeddings","image_embeddings"]))
@@ -4570,11 +4588,11 @@ async function aiClipImages(canvases){
     for(let i=0;i<canvases.length;i++)vecs.push(aiNormalize(Array.from(t.data.slice(i*AI_CLIP_DIM,(i+1)*AI_CLIP_DIM))));
     return vecs;
   }catch(e){
+    if(c.imageMode==="single"){c.imageMode="dual";console.warn("单塔图像推理失败，同后端切双塔 dummy 重试整批",e);return aiClipImages(canvases)}
     if(canvases.length>4){ // 大批失败（显存/算子）先对半拆，不急着降级后端
       const h=Math.ceil(canvases.length/2);
       return [...await aiClipImages(canvases.slice(0,h)),...await aiClipImages(canvases.slice(h))];
     }
-    if(c.imageMode==="single"){c.imageMode="dual";console.warn("单塔图像推理失败，切双塔 dummy 重试",e);return aiClipImages(canvases)}
     if(c.device==="webgpu"&&await aiClipFallbackWasm())return aiClipImages(canvases);
     throw e;
   }
