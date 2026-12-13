@@ -98,6 +98,9 @@ h1,h2,h3{font-family:"ZCOOL KuaiLe",sans-serif;font-weight:400;margin:0}
 .type-filter button.on{background:var(--pink);color:#fff;box-shadow:0 4px 12px rgba(229,107,159,.3)}
 .type-filter button .n{font-size:.78rem;opacity:.85;margin-left:2px}
 .grid{display:flex;gap:10px;align-items:flex-start}
+.grid.virtual{position:relative;display:block}
+.grid.virtual .card{position:absolute;transition:none}
+body.show-info .card.media .card-body{height:140px;box-sizing:border-box;overflow:hidden}
 .mcol{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:10px}
 .card{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--shadow-card);position:relative;transition:.15s}
 .card:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
@@ -245,7 +248,7 @@ body.drag-selecting .card{cursor:crosshair}
     </div>
     <input class="search" id="search" placeholder="搜索文件名 / 标签 / 说明…">
     <div class="top-actions">
-      <span class="save-state" id="sync-state"></span><span class="save-state" id="save-state"></span>
+      <span class="save-state" id="sync-state"></span><span class="save-state" id="thumb-state"></span><span class="save-state" id="save-state"></span>
       <button class="btn ghost small" id="btn-undo" disabled title="撤回上一步数据操作（Ctrl+Z，最多 20 步；真删除硬盘文件不可撤回）">↩️ 撤回</button>
       <button class="btn ghost small" id="btn-info" title="显示文件名等信息">ℹ️ 显示信息</button>
       <button class="btn ghost small" id="btn-multi" title="多选模式">☑️ 多选</button>
@@ -322,7 +325,7 @@ async function idbGet(store,key){const db=await idb();return new Promise(res=>{c
 async function idbSet(store,key,val){const db=await idb();return new Promise(res=>{const tx=db.transaction(store,"readwrite");tx.objectStore(store).put(val,key);tx.oncomplete=()=>res(true);tx.onerror=()=>res(false)})}
 
 /* ---------- 全局状态 ---------- */
-let rootHandle=null,dataDirHandle=null,coversHandle=null;
+let rootHandle=null,dataDirHandle=null,coversHandle=null,thumbsHandle=null,thumbMeta={};
 let data=null; // {version,password,categories,mediaMeta,bookmarks}
 let files=new Map(); // path -> {path,name,dir,ext,type,size,mtime,handle,parent}
 let dirHandles=new Map(); // dir path -> handle
@@ -345,6 +348,9 @@ async function makePassRecord(pass){const salt=b64(crypto.getRandomValues(new Ui
 async function loadData(){
   dataDirHandle=await rootHandle.getDirectoryHandle(DATA_DIR,{create:true});
   coversHandle=await dataDirHandle.getDirectoryHandle("covers",{create:true});
+  thumbsHandle=await dataDirHandle.getDirectoryHandle("缩略图",{create:true});
+  thumbMeta={};
+  try{const mf=await thumbsHandle.getFileHandle("meta.json");const mj=JSON.parse(await (await mf.getFile()).text());if(mj&&mj.items)thumbMeta=mj.items}catch(e){}
   try{
     const fh=await dataDirHandle.getFileHandle("data.json");
     data=JSON.parse(await (await fh.getFile()).text());
@@ -574,6 +580,7 @@ async function scan(opts={}){
     toast("扫描完成：共 "+files.size+" 个媒体文件"+(rematched?"，自动找回 "+rematched+" 个分类记录":"")+(stale?"，有 "+stale+" 条失效记录（左侧底部可清理）":""));
     renderSidebar();applyFilter();
   }
+  startBackfill();
 }
 
 /* ---------- 筛选 ---------- */
@@ -652,7 +659,7 @@ function applyFilter(){
   $("#btn-import").classList.toggle("hidden",view.tab!=="media");
   $("#btn-rescan").classList.toggle("hidden",view.tab!=="media");
   selected.clear();updateBatchBar();
-  $("#grid").innerHTML="";mCols=[];mHeights=[];rendered=0;renderMore();
+  clearVirtual();$("#grid").innerHTML="";$("#grid").classList.remove("virtual");$("#grid").style.height="";mCols=[];mHeights=[];rendered=0;renderMore();
   const empty=$("#empty");
   if(!filtered.length){
     empty.classList.remove("hidden");
@@ -830,10 +837,11 @@ function renderSidebar(){
   };
 }
 
-/* ---------- 瀑布流渲染（JS 分列，分批追加） ---------- */
-const thumbObserver=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){thumbObserver.unobserve(e.target);loadThumb(e.target)}}),{rootMargin:"400px"});
+/* ---------- 瀑布流渲染：媒体虚拟滚动（只渲染视口附近），网址收藏分批 ---------- */
 const clampRatio=r=>Math.min(2.4,Math.max(.5,r||4/3)); // 极端比例限高/限扁，超出部分轻微裁切
 let mCols=[],mHeights=[];
+let vLayout=[],vColsArr=[],vRendered=new Map(),vTotalH=0,dragHitPaths=null;
+const INFO_H=140;
 function colCountFor(w){
   if(!w)return 1;
   const gap=10,target=w<640?170:290;
@@ -850,8 +858,66 @@ function placeCard(el){
   mCols[i].appendChild(el);
   mHeights[i]+=el.offsetHeight+10;
 }
-function relayoutMasonry(){
+function computeLayout(){
+  const grid=$("#grid"),w=grid.clientWidth||800,n=colCountFor(w),gap=10;
+  const colW=(w-gap*(n-1))/n,infoH=document.body.classList.contains("show-info")?INFO_H:0;
+  const heights=new Array(n).fill(0);
+  vColsArr=Array.from({length:n},()=>[]);
+  vLayout=filtered.map((f,idx)=>{
+    let c=0;for(let k=1;k<n;k++)if(heights[k]<heights[c])c=k;
+    const h=colW/clampRatio(f.ratio)+infoH;
+    const item={idx,path:f.path,col:c,x:c*(colW+gap),y:heights[c],w:colW,h};
+    heights[c]+=h+gap;vColsArr[c].push(item);return item;
+  });
+  vTotalH=filtered.length?Math.max(...heights)-gap:0;
+  grid.classList.add("virtual");grid.style.height=vTotalH+"px";
+}
+function removeCardEl(el){
+  const th=el.querySelector(".thumb[data-path]");
+  if(th){th._thumbGen=(th._thumbGen||0)+1;if(th._thumbUrl){URL.revokeObjectURL(th._thumbUrl);th._thumbUrl=null}
+    if(typeof previewEl!=="undefined"&&previewEl===th)stopPreview()}
+  el.remove();
+}
+function clearVirtual(){for(const el of vRendered.values())removeCardEl(el);vRendered.clear()}
+function positionCard(el,item){
+  el.style.left=item.x+"px";el.style.top=item.y+"px";el.style.width=item.w+"px";el.style.height=item.h+"px";
+}
+let vRaf=0;
+function renderWindow(){
+  if(view.tab!=="media"||$("#app").classList.contains("hidden"))return;
   const grid=$("#grid");
+  const gridTop=grid.getBoundingClientRect().top+scrollY;
+  const top=scrollY-gridTop-innerHeight*1.5,bottom=scrollY+innerHeight-gridTop+innerHeight*1.5;
+  const want=new Set();
+  for(const col of vColsArr){
+    let lo=0,hi=col.length;
+    while(lo<hi){const mid=(lo+hi)>>1;if(col[mid].y+col[mid].h<top)lo=mid+1;else hi=mid}
+    for(let i=lo;i<col.length&&col[i].y<=bottom;i++)want.add(col[i].idx);
+  }
+  for(const [idx,el] of [...vRendered])if(!want.has(idx)){removeCardEl(el);vRendered.delete(idx)}
+  let added=false;
+  for(const idx of want){
+    if(vRendered.has(idx))continue;
+    const f=filtered[idx];if(!f)continue;
+    const tmp=document.createElement("div");tmp.innerHTML=mediaCard(f,idx);
+    const el=tmp.firstElementChild;el.dataset.order=idx;
+    positionCard(el,vLayout[idx]);
+    if(dragHitPaths&&dragHitPaths.has(f.path))el.classList.add("drag-sel");
+    grid.appendChild(el);vRendered.set(idx,el);added=true;
+    const th=el.querySelector(".thumb[data-path]");if(th)queueThumb(th);
+  }
+  if(added)bindCards();
+}
+addEventListener("scroll",()=>{
+  if(view.tab!=="media"||vRaf)return;
+  vRaf=requestAnimationFrame(()=>{vRaf=0;renderWindow()});
+},{passive:true});
+function relayoutMasonry(){
+  if(view.tab==="media"){
+    computeLayout();
+    for(const [idx,el] of vRendered)if(vLayout[idx])positionCard(el,vLayout[idx]);
+    renderWindow();return;
+  }
   const cards=$$("#grid .card").sort((a,b)=>(+a.dataset.order||0)-(+b.dataset.order||0));
   if(!cards.length){ensureCols();return}
   mCols=[];ensureCols();
@@ -859,21 +925,25 @@ function relayoutMasonry(){
 }
 let relayoutTimer=null;
 function scheduleRelayout(){clearTimeout(relayoutTimer);relayoutTimer=setTimeout(relayoutMasonry,160)}
-let resizeTimer=null;
+let resizeTimer=null,lastGridW=0;
 window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{
   if($("#app").classList.contains("hidden"))return;
-  if(colCountFor($("#grid").clientWidth)!==mCols.length)relayoutMasonry();
+  const w=$("#grid").clientWidth;
+  if(Math.abs(w-lastGridW)>2){lastGridW=w;relayoutMasonry()}
 },180)});
 function renderMore(){
+  if(view.tab==="media"){
+    lastGridW=$("#grid").clientWidth;
+    computeLayout();rendered=filtered.length;renderWindow();return;
+  }
   ensureCols();
   const slice=filtered.slice(rendered,rendered+PAGE);
-  const frag=document.createElement("div");frag.innerHTML=slice.map((item,i)=>view.tab==="bookmarks"?bookmarkCard(item):mediaCard(item,rendered+i)).join("");
+  const frag=document.createElement("div");frag.innerHTML=slice.map(item=>bookmarkCard(item)).join("");
   [...frag.children].forEach((el,i)=>{el.dataset.order=rendered+i;placeCard(el);
-    const th=el.querySelector(".thumb[data-path]");if(th)thumbObserver.observe(th);
     const cv=el.querySelector(".thumb[data-cover]");if(cv)loadCover(cv)});
   rendered+=slice.length;bindCards();
 }
-new IntersectionObserver(es=>{if(es[0].isIntersecting&&rendered<filtered.length)renderMore()},{rootMargin:"600px"}).observe($("#sentinel"));
+new IntersectionObserver(es=>{if(es[0].isIntersecting&&view.tab==="bookmarks"&&rendered<filtered.length)renderMore()},{rootMargin:"600px"}).observe($("#sentinel"));
 function mediaCard(f,idx){
   const m=peekMeta(f.path);
   return `<div class="card media ${selected.has(f.path)?"sel":""}" data-path="${esc(f.path)}">
@@ -945,39 +1015,119 @@ async function loadCover(el){
   }catch(e){/* 封面文件缺失就留占位 */}
 }
 
-/* ---------- 缩略图 ---------- */
-async function loadThumb(el){
-  const f=files.get(el.dataset.path);if(!f||el.querySelector("img"))return;
+/* ---------- 缩略图：硬盘缓存「秘密空间数据/缩略图」+ IndexedDB 一级 + 并发队列 ---------- */
+let jobActive=0,bgActive=0;const fgQ=[],bgQ=[];
+function pumpJobs(){
+  while(jobActive<6&&(fgQ.length||(bgQ.length&&bgActive<2))){
+    const job=fgQ.length?fgQ.shift():bgQ.shift();
+    if(job.bg)bgActive++;jobActive++;
+    Promise.resolve().then(job.run).catch(()=>{}).finally(()=>{jobActive--;if(job.bg)bgActive--;pumpJobs()});
+  }
+}
+function queueThumb(el){
+  el._thumbGen=(el._thumbGen||0)+1;const gen=el._thumbGen;
+  fgQ.push({run:()=>{if(el.isConnected&&el._thumbGen===gen)return loadThumb(el,gen)}});
+  pumpJobs();
+}
+async function thumbHash(f){
   const key=f.path+"|"+f.mtime+"|"+f.size;
+  if(f._thKey===key&&f._th)return f._th;
+  const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
+  const hex=[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("").slice(0,32);
+  f._th=hex;f._thKey=key;return hex;
+}
+const thumbSubDirs=new Map();
+async function thumbSubDir(hash,create){
+  const sub=hash.slice(0,2);
+  if(thumbSubDirs.has(sub))return thumbSubDirs.get(sub);
+  const d=await thumbsHandle.getDirectoryHandle(sub,create?{create:true}:undefined);
+  thumbSubDirs.set(sub,d);return d;
+}
+let thumbMetaTimer=null;
+function saveThumbMeta(immediate){
+  clearTimeout(thumbMetaTimer);
+  const run=async()=>{try{
+    const fh=await thumbsHandle.getFileHandle("meta.json",{create:true});
+    const w=await fh.createWritable();await w.write(JSON.stringify({version:1,items:thumbMeta}));await w.close();
+  }catch(e){}};
+  if(immediate)run();else thumbMetaTimer=setTimeout(run,2000);
+}
+async function readDiskThumb(hash){
+  if(!thumbsHandle)return null;
   try{
-    const cached=await idbGet("thumbs",key);
-    if(cached&&cached.blob){showThumb(el,cached);return}
-    const file=await (await resolveFileHandle(f)).getFile();let blob=null,dur=0,ratio=0;
-    if(f.type==="image"){
-      const bmp=await createImageBitmap(file);
-      if(bmp.height)ratio=bmp.width/bmp.height;
-      blob=await drawThumb(bmp,bmp.width,bmp.height);bmp.close&&bmp.close();
-    }else if(PLAYABLE.includes(f.ext)){
-      const r=await videoThumb(file);blob=r.blob;dur=r.dur;ratio=r.ratio||0;
-    }
-    if(blob){const val={blob,dur,ratio};idbSet("thumbs",key,val);showThumb(el,val)}
-    else if(f.type==="video")el.insertAdjacentHTML("beforeend",'<span class="dur">本地播放</span>');
+    const dir=await thumbSubDir(hash,false);
+    const fh=await dir.getFileHandle(hash+".jpg");
+    const file=await fh.getFile();
+    if(!file.size)return null;
+    const m=thumbMeta[hash]||[0,0];
+    return {blob:file,dur:m[0]||0,ratio:m[1]||0};
+  }catch(e){return null}
+}
+async function writeDiskThumb(hash,val){
+  if(!thumbsHandle||!val.blob)return;
+  try{
+    const dir=await thumbSubDir(hash,true);
+    const fh=await dir.getFileHandle(hash+".jpg",{create:true});
+    const w=await fh.createWritable();await w.write(val.blob);await w.close();
+    thumbMeta[hash]=[val.dur||0,val.ratio?Math.round(val.ratio*10000)/10000:0];
+    saveThumbMeta();
+  }catch(e){/* 缓存写失败不影响浏览 */}
+}
+async function generateThumb(f){
+  const file=await (await resolveFileHandle(f)).getFile();
+  let blob=null,dur=0,ratio=0;
+  if(f.type==="image"){
+    const bmp=await createImageBitmap(file);
+    if(bmp.height)ratio=bmp.width/bmp.height;
+    blob=await drawThumb(bmp,bmp.width,bmp.height);bmp.close&&bmp.close();
+  }else if(PLAYABLE.includes(f.ext)){
+    const r=await videoThumb(file);blob=r.blob;dur=r.dur;ratio=r.ratio||0;
+  }
+  return blob?{blob,dur,ratio}:null;
+}
+const thumbInFlight=new Map();
+function ensureThumb(f){
+  return (async()=>{
+    const hash=await thumbHash(f);
+    if(thumbInFlight.has(hash))return thumbInFlight.get(hash);
+    const p=(async()=>{
+      let val=await readDiskThumb(hash);
+      if(val){if(!thumbMeta[hash]){thumbMeta[hash]=[val.dur||0,val.ratio||0];saveThumbMeta()}return val}
+      const cached=await idbGet("thumbs",f.path+"|"+f.mtime+"|"+f.size);
+      if(cached&&cached.blob){await writeDiskThumb(hash,cached);return cached}
+      val=await generateThumb(f);
+      if(val){await writeDiskThumb(hash,val);idbSet("thumbs",f.path+"|"+f.mtime+"|"+f.size,val)}
+      return val;
+    })();
+    thumbInFlight.set(hash,p);
+    try{return await p}finally{thumbInFlight.delete(hash)}
+  })();
+}
+async function loadThumb(el,gen){
+  const f=files.get(el.dataset.path);if(!f||el.querySelector("img"))return;
+  try{
+    const val=await ensureThumb(f);
+    if(gen!==undefined&&(el._thumbGen!==gen||!el.isConnected))return; // 已滚走回收，丢弃
+    if(val&&val.blob)showThumb(el,val);
+    else if(f.type==="video"&&!el.querySelector(".dur"))el.insertAdjacentHTML("beforeend",'<span class="dur">本地播放</span>');
   }catch(e){/* 缩略图失败留占位图标 */}
 }
 function noteRatio(el,ratio){
   if(!ratio||!isFinite(ratio))return;
   const f=files.get(el.dataset.path);
-  if(f&&Math.abs((f.ratio||0)-ratio)/ratio>.01){f.ratio=Math.round(ratio*10000)/10000;saveIndex()}
+  if(f&&Math.abs((f.ratio||0)-ratio)/ratio>.01){f.ratio=Math.round(ratio*10000)/10000;saveIndex();scheduleRelayout()}
   const want=clampRatio(ratio);
-  if(Math.abs(parseFloat(el.style.aspectRatio||0)-want)>.01){el.style.aspectRatio=want;scheduleRelayout()}
+  if(Math.abs(parseFloat(el.style.aspectRatio||0)-want)>.01)el.style.aspectRatio=want;
 }
 function showThumb(el,val){
-  if(!el.isConnected)return;
+  if(!el.isConnected||el.querySelector("img"))return;
   const img=document.createElement("img");img.alt="";
   img.onload=()=>{el.classList.add("has-img");const ph=el.querySelector(".ph");if(ph)ph.remove();if(img.naturalHeight)noteRatio(el,val.ratio||img.naturalWidth/img.naturalHeight)};
-  img.src=URL.createObjectURL(val.blob);
+  if(el._thumbUrl)URL.revokeObjectURL(el._thumbUrl);
+  el._thumbUrl=URL.createObjectURL(val.blob);
+  img.src=el._thumbUrl;
   el.prepend(img);
-  if(val.dur)el.insertAdjacentHTML("beforeend",`<span class="dur">▶ ${fmtDur(val.dur)}</span>`);
+  if(val.dur&&!el.querySelector(".dur"))el.insertAdjacentHTML("beforeend",`<span class="dur">▶ ${fmtDur(val.dur)}</span>`);
 }
 function drawThumb(src,w,h){
   const scale=Math.min(1,480/Math.max(w,h));
@@ -996,7 +1146,41 @@ function videoThumb(file){
     v.onseeked=finish;v.onerror=finish;setTimeout(finish,6000);
   });
 }
-
+/* 后台低优先级补齐缩略图缓存：不挡浏览，锁定即停 */
+let backfillGen=0,backfillRunning=false,backfillRerun=false;
+function setThumbState(t){const el=$("#thumb-state");if(el)el.textContent=t}
+async function startBackfill(){
+  if(!thumbsHandle||$("#app").classList.contains("hidden"))return;
+  if(backfillRunning){backfillRerun=true;return}
+  backfillRunning=true;
+  const gen=backfillGen;
+  try{
+    const targets=[...files.values()].filter(f=>f.type==="image"||PLAYABLE.includes(f.ext));
+    const total=targets.length;let done=0;const missing=[];
+    for(let i=0;i<targets.length;i++){
+      if(gen!==backfillGen)return;
+      const f=targets[i],hash=await thumbHash(f);
+      if(thumbMeta[hash])done++;else missing.push(f);
+      if(i%300===299)await new Promise(r=>setTimeout(r));
+    }
+    if(!total){setThumbState("");return}
+    setThumbState(done>=total?"缩略图已缓存 ✓":"缩略图 "+done+"/"+total);
+    await Promise.all(missing.map(f=>new Promise(resolve=>{
+      bgQ.push({bg:true,cancel:resolve,run:async()=>{
+        if(gen!==backfillGen){resolve();return}
+        try{const v=await ensureThumb(f);if(v&&v.ratio&&!f.ratio)f.ratio=Math.round(v.ratio*10000)/10000}catch(e){}
+        done++;setThumbState(done>=total?"缩略图已缓存 ✓":"缩略图 "+done+"/"+total);
+        await new Promise(r=>setTimeout(r,20)); // 让路给浏览
+        resolve();
+      }});
+      pumpJobs();
+    })));
+    if(gen===backfillGen){saveThumbMeta(true);saveIndex()}
+  }finally{
+    backfillRunning=false;
+    if(backfillRerun){backfillRerun=false;startBackfill()}
+  }
+}
 /* ---------- 视频悬停预览 ---------- */
 let previewTimer=null,previewEl=null,previewVid=null,previewUrl=null,previewGen=0;
 function stopPreview(){
@@ -1250,8 +1434,11 @@ function refreshCard(path){
   const card=$(`#grid .card[data-path="${CSS.escape(path)}"]`);if(!card)return;
   const f=files.get(path);if(!f)return;
   const idx=filtered.indexOf(f);const tmp=document.createElement("div");tmp.innerHTML=mediaCard(f,idx);
-  const fresh=tmp.firstElementChild;fresh.dataset.order=card.dataset.order;card.replaceWith(fresh);
-  const th=fresh.querySelector(".thumb[data-path]");if(th)thumbObserver.observe(th);bindCards();scheduleRelayout();
+  const fresh=tmp.firstElementChild;fresh.dataset.order=card.dataset.order;fresh.style.cssText=card.style.cssText;
+  const oldTh=card.querySelector(".thumb[data-path]");if(oldTh&&oldTh._thumbUrl)URL.revokeObjectURL(oldTh._thumbUrl);
+  card.replaceWith(fresh);
+  if(vRendered.has(+fresh.dataset.order))vRendered.set(+fresh.dataset.order,fresh);
+  const th=fresh.querySelector(".thumb[data-path]");if(th)queueThumb(th);bindCards();
 }
 
 /* ---------- 分类/标签编辑（单个与批量共用） ---------- */
@@ -1536,11 +1723,13 @@ function updateBatchBar(){
     if(!drag.rectEl){drag.rectEl=document.createElement("div");drag.rectEl.className="drag-rect";document.body.appendChild(drag.rectEl)}
     drag.rectEl.style.left=(r.left-scrollX)+"px";drag.rectEl.style.top=(r.top-scrollY)+"px";
     drag.rectEl.style.width=(r.right-r.left)+"px";drag.rectEl.style.height=(r.bottom-r.top)+"px";
-    $$("#grid .card.media").forEach(card=>{
-      const b=card.getBoundingClientRect();
-      const hit=b.left+scrollX<r.right&&b.right+scrollX>r.left&&b.top+scrollY<r.bottom&&b.bottom+scrollY>r.top;
-      card.classList.toggle("drag-sel",hit);
-    });
+    const gridEl=$("#grid"),gt=gridEl.getBoundingClientRect().top+scrollY,gl=gridEl.getBoundingClientRect().left+scrollX;
+    dragHitPaths=new Set();
+    for(const item of vLayout){
+      const left=gl+item.x,right=left+item.w,top=gt+item.y,bottom=top+item.h;
+      if(left<r.right&&right>r.left&&top<r.bottom&&bottom>r.top)dragHitPaths.add(item.path);
+    }
+    $$("#grid .card.media").forEach(card=>card.classList.toggle("drag-sel",dragHitPaths.has(card.dataset.path)));
   }
   function autoScroll(){
     if(!drag||!drag.active)return;
@@ -1567,12 +1756,14 @@ function updateBatchBar(){
     document.body.classList.remove("drag-selecting");
     if(wasActive){
       suppressClickUntil=Date.now()+250;
-      $$("#grid .card.media.drag-sel").forEach(card=>{
+      const hitPaths=dragHitPaths?[...dragHitPaths]:$$("#grid .card.media.drag-sel").map(c=>c.dataset.path);
+      hitPaths.forEach(path=>{remove?selected.delete(path):selected.add(path)});
+      $$("#grid .card.media").forEach(card=>{
         card.classList.remove("drag-sel");
-        const path=card.dataset.path,box=card.querySelector(".sel-box");
-        if(remove){selected.delete(path);card.classList.remove("sel");if(box)box.checked=false}
-        else{selected.add(path);card.classList.add("sel");if(box)box.checked=true}
+        const on=selected.has(card.dataset.path),box=card.querySelector(".sel-box");
+        card.classList.toggle("sel",on);if(box)box.checked=on;
       });
+      dragHitPaths=null;
       updateBatchBar();
     }
     drag=null;
@@ -1616,7 +1807,7 @@ $("#file-picker").onchange=async e=>{
       ok++;
     }catch(err){skip++;toast("导入失败 "+file.name+"："+err.message,6000)}
   }
-  saveData();saveIndex();renderSidebar();applyFilter();
+  saveData();saveIndex();renderSidebar();applyFilter();startBackfill();
   toast("导入完成："+ok+" 个"+(skip?"，跳过 "+skip+" 个（非图片/视频或失败）":""));
 };
 
@@ -1723,8 +1914,8 @@ $$("#type-filter button").forEach(b=>b.onclick=()=>{view.type=b.dataset.type;ren
 $("#btn-rescan").onclick=()=>scan();
 $("#btn-menu").onclick=()=>$("#sidebar").classList.toggle("open");
 $("#btn-lock").onclick=()=>{
-  scanGen++;scanning=false;setSync("");closeViewer();closeModal();selected.clear();undoStack=[];deletedPaths.clear();updateUndoBtn();files=new Map();dirHandles=new Map();filtered=[];
-  $("#grid").innerHTML="";mCols=[];mHeights=[];rendered=0;$("#app").classList.add("hidden");$("#gate").classList.remove("hidden");
+  scanGen++;backfillGen++;bgQ.splice(0).forEach(j=>j.cancel&&j.cancel());fgQ.length=0;scanning=false;setSync("");setThumbState("");saveThumbMeta(true);closeViewer();closeModal();selected.clear();undoStack=[];deletedPaths.clear();updateUndoBtn();files=new Map();dirHandles=new Map();filtered=[];thumbSubDirs.clear();
+  clearVirtual();$("#grid").innerHTML="";$("#grid").classList.remove("virtual");$("#grid").style.height="";mCols=[];mHeights=[];rendered=0;$("#app").classList.add("hidden");$("#gate").classList.remove("hidden");
   $("#gate-step-folder").classList.add("hidden");$("#gate-step-pass").classList.remove("hidden");
   $("#pass1").value="";$("#pass2").classList.add("hidden");
   $("#pass-hint").textContent="已锁定。输入隐私密码重新进入（文件夹已授权）。";
