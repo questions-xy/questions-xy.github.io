@@ -509,7 +509,7 @@ html[data-theme="dark"] ::-webkit-scrollbar-track{background:var(--paper-soft)}
     <div class="top-actions">
       <span class="save-state" id="sync-state"></span><span class="save-state" id="thumb-state"></span><span class="save-state" id="save-state"></span>
       <span class="save-state" id="ai-state"></span>
-      <button class="btn ghost small" id="btn-ai" title="本地AI：人脸分组 + 中文语义搜索。点击才下载模型（约195MB，浏览器缓存），只在本机运行">🤖 AI分析</button>
+      <button class="btn ghost small" id="btn-ai" title="本地AI：人脸分组 + 中文语义搜索。点击才下载模型（约370MB，浏览器缓存），只在本机运行">🤖 AI分析</button>
       <button class="btn ghost small" id="btn-undo" disabled title="撤回上一步数据操作（Ctrl+Z，最多 20 步；真删除硬盘文件不可撤回）">↩️ 撤回</button>
       <button class="btn ghost small" id="btn-info" title="显示文件名等信息">ℹ️ 显示信息</button>
       <button class="btn ghost small" id="btn-detail" title="详情侧边栏：单击卡片选中看详情，双击打开查看器，方向键移动选中">ℹ️ 详情</button>
@@ -3633,8 +3633,10 @@ document.addEventListener("keydown",e=>{
 
 /* =====================================================================
    AI 模块：人脸分组 + 中文语义搜索（全部本地运行，模型点击才懒加载）
-   - 语义：Xenova/chinese-clip-vit-base-patch16（Transformers.js，q8 量化约 188MB）
-     AutoModel/AutoTokenizer/AutoProcessor，优先 WebGPU，失败回退 WASM。
+   - 语义：Xenova/chinese-clip-vit-base-patch16（Transformers.js）
+     加载梯队：WebGPU fp16（约361MB）→ WebGPU q4f16 → WebGPU fp32（约722MB）→ WASM q8（约188MB）。
+     q8 在 WebGPU 上推理失败（量化算子不支持），故 WebGPU 不再试 q8；每级加载后做一次双塔预热推理，
+     失败记录原因并自动降级；已下载文件走浏览器缓存复用。
    - 人脸：@vladmandic/face-api（tinyFaceDetector + landmark68 + recognition，约 6.5MB）
      128 维 descriptor，欧氏距离 ≤0.55 归入最近人物（与人物代表向量=成员质心比）。
    - 结果存「秘密空间数据/ai-index.json」：
@@ -3651,7 +3653,14 @@ const AI_FACE_THRESHOLD=0.55;
 let aiIndex={version:1,items:{},people:{},labelVecs:{},updated:0};
 let aiIndexLoaded=false,aiIndexLoading=null,aiDirty=false,aiSaveChain=Promise.resolve();
 let aiSearchMode="name",aiScores=new Map(),aiScoresQuery="",aiTextCache=new Map(),aiSemanticSeq=0,aiSimilarScores=new Map();
-let aiClip=null,aiFaceReady=false,aiClipLoading=null,aiFaceLoading=null,aiModelsLoading=false,aiClipTriedWasm=false;
+let aiClip=null,aiFaceReady=false,aiClipLoading=null,aiFaceLoading=null,aiModelsLoading=false;
+const AI_CLIP_ATTEMPTS=[
+  {device:"webgpu",dtype:"fp16",label:"WebGPU fp16",size:"约361MB"},
+  {device:"webgpu",dtype:"q4f16",label:"WebGPU q4f16",size:"约200MB"},
+  {device:"webgpu",dtype:"fp32",label:"WebGPU fp32",size:"约722MB"},
+  {device:"wasm",dtype:"q8",label:"WASM q8",size:"约188MB"},
+];
+let aiClipAttemptIdx=-1,aiClipFailures=[];
 let aiRunning=false,aiPaused=false,aiGen=0,aiProgress={done:0,total:0,failed:0};
 let aiPersonReps=new Map(),aiCoverCache=new Map(),aiLastSidebarRender=0,aiPersonSeq=0;
 const aiSleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -4135,7 +4144,7 @@ function aiConfirmLoad(opts){
     <div class="ai-note" style="font-size:.92rem;color:var(--ink-soft)">
     首次使用需要联网下载本地 AI 模型，之后浏览器缓存，不用重复下载：
     <ul style="margin:8px 0;padding-left:20px;line-height:2">
-      ${needClip?"<li>中文语义模型 Chinese-CLIP（q8 量化）约 <b>188MB</b></li>":""}
+      ${needClip?"<li>中文语义模型 Chinese-CLIP（WebGPU fp16）约 <b>361MB</b>；显卡不支持时自动降级，可能另下其他版本（已下载的走缓存不重复下）</li>":""}
       ${needFace?"<li>人脸识别模型约 <b>6.5MB</b></li>":""}
     </ul>
     模型只在你这台电脑本地运行（优先用显卡 WebGPU，没有则用 WASM、会较慢），<b>图片/视频不会上传</b>。
@@ -4156,6 +4165,39 @@ function aiProgressCallback(label){
     }else if(e.status==="ready"||e.status==="done")aiSetState(label+"模型文件就绪…");
   };
 }
+async function aiClipWarmup(lib,model,tokenizer){
+  // 双塔预热：加载成功不等于推理可用（q8 在 WebGPU 就是推理时才挂），先真跑一次再认定该后端
+  const text=tokenizer(["照片"],{padding:true,truncation:true});
+  const pixel={pixel_values:new lib.Tensor("float32",new Float32Array(3*224*224),[1,3,224,224])};
+  const out=await model({...text,...pixel});
+  if(!aiTensorVec(out,["image_embeds","image_features"])||!aiTensorVec(out,["text_embeds","text_features"]))
+    throw new Error("预热推理输出无 512 维 embedding（键："+Object.keys(out||{}).join(",")+"）");
+}
+async function aiClipTryFrom(lib,tokenizer,processor,startIdx){
+  const progress=aiProgressCallback("语义");
+  let gpuOk=false;
+  try{gpuOk=!!(navigator.gpu&&await navigator.gpu.requestAdapter())}catch(e){}
+  for(let i=startIdx;i<AI_CLIP_ATTEMPTS.length;i++){
+    const a=AI_CLIP_ATTEMPTS[i];
+    if(a.device==="webgpu"&&!gpuOk){aiClipFailures.push(a.label+"：无可用 WebGPU");continue}
+    let model=null;
+    try{
+      aiSetState("加载语义模型（"+a.label+"，"+a.size+"）…");
+      model=await lib.AutoModel.from_pretrained(AI_CLIP_ID,{dtype:a.dtype,device:a.device,progress_callback:progress});
+      aiSetState("语义模型预热推理（"+a.label+"）…");
+      await aiClipWarmup(lib,model,tokenizer);
+      aiClipAttemptIdx=i;
+      return {lib,model,tokenizer,processor,device:a.device,dtype:a.dtype,backend:a.label,imageMode:"",textMode:"",dummyText:null,dummyImage:null};
+    }catch(e){
+      const reason=(e&&e.message||String(e)).slice(0,200);
+      aiClipFailures.push(a.label+"："+reason);
+      console.warn("语义模型 "+a.label+" 失败，尝试下一级",e);
+      try{model&&model.dispose&&await model.dispose()}catch(_){}
+      if(i<AI_CLIP_ATTEMPTS.length-1)toast(a.label+" 不可用，降级 "+AI_CLIP_ATTEMPTS[i+1].label+"…",5000);
+    }
+  }
+  throw new Error("所有后端均失败："+aiClipFailures.join("；"));
+}
 function aiLoadClip(){
   if(aiClip)return Promise.resolve(aiClip);
   if(aiClipLoading)return aiClipLoading;
@@ -4169,24 +4211,10 @@ function aiLoadClip(){
       aiSetState("下载语义分词器…");
       const tokenizer=await lib.AutoTokenizer.from_pretrained(AI_CLIP_ID,{progress_callback:progress});
       const processor=await lib.AutoProcessor.from_pretrained(AI_CLIP_ID,{progress_callback:progress});
-      let gpuOk=false;
-      try{gpuOk=!!(navigator.gpu&&await navigator.gpu.requestAdapter())}catch(e){}
-      let model=null,device="wasm";
-      if(gpuOk){
-        try{
-          aiSetState("加载语义模型（WebGPU）…");
-          model=await lib.AutoModel.from_pretrained(AI_CLIP_ID,{dtype:"q8",device:"webgpu",progress_callback:progress});
-          device="webgpu";
-        }catch(e){console.warn("WebGPU 加载语义模型失败，回退 WASM",e);toast("WebGPU 加载语义模型失败，已回退 WASM（较慢）",6000)}
-      }
-      if(!model){
-        if(!gpuOk)toast("无可用 WebGPU，语义模型改用 WASM 运行，会较慢",6000);
-        aiSetState("加载语义模型（WASM，较慢）…");
-        model=await lib.AutoModel.from_pretrained(AI_CLIP_ID,{dtype:"q8",device:"wasm",progress_callback:progress});
-        device="wasm";aiClipTriedWasm=true;
-      }
-      aiClip={lib,model,tokenizer,processor,device,imageMode:"",textMode:"",dummyText:null,dummyImage:null};
-      aiSetState("语义模型就绪（"+device+"）");
+      aiClipFailures=[];
+      aiClip=await aiClipTryFrom(lib,tokenizer,processor,0);
+      aiSetState("语义模型就绪（"+aiClip.backend+"）");
+      if(aiClipFailures.length)toast("语义模型已就绪："+aiClip.backend+"（此前失败："+aiClipFailures.join("；")+"）",7000);
       return aiClip;
     }catch(e){
       aiSetState("⚠️ 语义模型加载失败");
@@ -4197,17 +4225,17 @@ function aiLoadClip(){
   return aiClipLoading;
 }
 async function aiClipFallbackWasm(){
-  if(!aiClip||aiClip.device==="wasm"||aiClipTriedWasm)return false;
-  aiClipTriedWasm=true;
+  // 运行时推理失败：从当前梯队下一级继续试（WebGPU fp16→q4f16→fp32→WASM q8），不再直跳 WASM
+  if(!aiClip||aiClipAttemptIdx>=AI_CLIP_ATTEMPTS.length-1)return false;
+  const {lib,tokenizer,processor,backend}=aiClip;
+  aiClipFailures.push(backend+"：运行时推理失败");
   try{
-    toast("WebGPU 推理失败，语义模型回退 WASM 重试（较慢）",6000);
-    aiSetState("语义模型回退 WASM…");
+    toast(backend+" 推理失败，语义模型降级重试…",6000);
     try{aiClip.model.dispose&&await aiClip.model.dispose()}catch(e){}
-    aiClip.model=await aiClip.lib.AutoModel.from_pretrained(AI_CLIP_ID,{dtype:"q8",device:"wasm",progress_callback:aiProgressCallback("语义")});
-    aiClip.device="wasm";aiClip.imageMode="";aiClip.textMode="";aiClip.dummyText=null;aiClip.dummyImage=null;
-    aiSetState("语义模型就绪（wasm）");
+    aiClip=await aiClipTryFrom(lib,tokenizer,processor,aiClipAttemptIdx+1);
+    aiSetState("语义模型就绪（"+aiClip.backend+"）");
     return true;
-  }catch(e){toast("语义模型回退 WASM 也失败："+(e&&e.message||e),8000);return false}
+  }catch(e){toast("语义模型降级也失败："+(e&&e.message||e),8000);return false}
 }
 function aiLoadFace(){
   if(aiFaceReady)return Promise.resolve(true);
@@ -4437,7 +4465,7 @@ async function aiRunAnalysis(todo){
       }
     }
     aiProgress.done++;sinceSave++;
-    aiSetState("AI分析 "+aiProgress.done+"/"+aiProgress.total+(aiProgress.failed?"（失败/部分 "+aiProgress.failed+"）":"")+" · "+(aiClip?aiClip.device:"无语义模型"));
+    aiSetState("AI分析 "+aiProgress.done+"/"+aiProgress.total+(aiProgress.failed?"（失败/部分 "+aiProgress.failed+"）":"")+" · "+(aiClip?aiClip.backend:"无语义模型"));
     aiUpdateButton();
     if(sinceSave>=25){
       sinceSave=0;
