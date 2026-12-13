@@ -79,6 +79,11 @@ h1,h2,h3{font-family:"ZCOOL KuaiLe",sans-serif;font-weight:400;margin:0}
 .folder-import{font-size:.72rem!important;font-weight:700;color:var(--pink-deep);background:var(--pink-soft);border:1px solid var(--pink);border-radius:999px;padding:1px 8px;white-space:nowrap}
 .folder-import:hover{background:var(--pink);color:#fff}
 .check-row.cat-tree{flex-direction:column;align-items:flex-start;gap:6px}
+.cat-pick-row{display:flex;align-items:center;gap:4px;max-width:100%}
+.cat-pick-toggle{flex:none;width:20px;height:24px;display:flex;align-items:center;justify-content:center;color:var(--ink-faint);font-size:.78rem;cursor:pointer;user-select:none;border-radius:6px}
+.cat-pick-toggle:hover{color:var(--pink-deep);background:var(--pink-soft)}
+.cat-pick-toggle.leaf{cursor:default;background:none}
+.cat-pick-badge{flex:none;font-size:.72rem;font-weight:700;color:var(--pink-deep);background:var(--pink-soft);border:1px solid var(--pink);border-radius:999px;padding:0 8px;white-space:nowrap}
 .tag-cloud{display:flex;flex-wrap:wrap;gap:6px;padding:2px 6px}
 .tag-chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 11px;font-size:.82rem;color:var(--ink-soft)}
 .tag-chip.on{background:var(--blue-soft);border-color:var(--blue);color:var(--blue-deep);font-weight:700}
@@ -174,11 +179,12 @@ body.drag-selecting .card{cursor:crosshair}
 .viewer .noplay{color:#dde;text-align:center;line-height:2;font-size:1rem}
 /* ---------- 弹窗 ---------- */
 .modal-bg{position:fixed;inset:0;z-index:110;background:rgba(61,74,99,.45);display:flex;align-items:center;justify-content:center;padding:18px}
-.modal{width:min(520px,100%);max-height:90vh;overflow-y:auto;background:var(--paper);border-radius:24px;box-shadow:var(--shadow);padding:26px 26px 22px;position:relative}
-.modal::before{content:"";position:absolute;top:-12px;left:34px;transform:rotate(-3deg);width:100px;height:24px;background:rgba(126,195,232,.5);border-radius:4px}
+.modal{width:min(520px,100%);max-height:90vh;overflow:hidden;background:var(--paper);border-radius:24px;box-shadow:var(--shadow);padding:10px 6px 10px 10px;position:relative}
+.modal-scroll{overflow-y:auto;max-height:calc(90vh - 20px);border-radius:16px;padding:30px 16px 12px 16px;scrollbar-gutter:stable;overscroll-behavior:contain}
+.modal::before{content:"";position:absolute;top:8px;left:40px;z-index:2;pointer-events:none;transform:rotate(-3deg);width:100px;height:24px;background:rgba(126,195,232,.5);border-radius:4px}
 .modal h2{font-size:1.5rem;margin-bottom:12px}
 .modal label{display:block;font-size:.86rem;font-weight:700;color:var(--ink-soft);margin:12px 0 4px}
-.modal textarea.field{resize:vertical;min-height:76px}
+.modal textarea.field{resize:vertical;min-height:76px;scrollbar-gutter:stable}
 .check-row{display:flex;flex-wrap:wrap;gap:8px}
 .check-row label{display:flex;align-items:center;gap:5px;margin:0;font-weight:500;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 13px;cursor:pointer}
 .check-row input{accent-color:var(--pink-deep)}
@@ -1250,7 +1256,7 @@ function refreshCard(path){
 
 /* ---------- 分类/标签编辑（单个与批量共用） ---------- */
 function openModal(html){
-  $("#modal-root").innerHTML=`<div class="modal-bg"><div class="modal">${html}</div></div>`;
+  $("#modal-root").innerHTML=`<div class="modal-bg"><div class="modal"><div class="modal-scroll">${html}</div></div></div>`;
   $(".modal-bg").onclick=e=>{if(e.target.classList.contains("modal-bg"))closeModal()};
 }
 let modalPasteHandler=null;
@@ -1350,12 +1356,34 @@ function importFolderToCategory(folder){
   };
   setTimeout(()=>{const el=$("#imp-name");el.focus();el.select()},50);
 }
+let pickerCollapsed=new Set(); /* 分类选择弹窗内的折叠状态（每次打开按已勾选重新算） */
 function catChecks(selectedIds){
   if(!data.categories.length)return '<span style="font-size:.86rem;color:var(--ink-faint)">还没有分类，在下面直接新增</span>';
-  return catTreeFlat().map(({cat:c,depth})=>`<label style="margin-left:${depth*20}px"><input type="checkbox" class="cat-check" value="${c.id}" ${selectedIds.includes(c.id)?"checked":""}>${depth?"└ ":"🏷️ "}${esc(c.name)}</label>`).join("");
+  return catTreeFlat().map(({cat:c,depth})=>{
+    const hasKids=catChildren(c.id).length>0;
+    const ancestors=catAncestors(c.id).slice(1).join(" ");
+    return `<div class="cat-pick-row" data-id="${c.id}" data-ancestors="${ancestors}" style="margin-left:${depth*20}px"><span class="cat-pick-toggle${hasKids?"":" leaf"}" title="${hasKids?"展开/折叠子分类":""}">${hasKids?(pickerCollapsed.has(c.id)?"▸":"▾"):""}</span><label><input type="checkbox" class="cat-check" value="${c.id}" ${selectedIds.includes(c.id)?"checked":""}>${depth?"└ ":"🏷️ "}${esc(c.name)}</label><span class="cat-pick-badge hidden"></span></div>`;
+  }).join("");
+}
+function refreshCatPicker(){
+  const checkedIds=$$(".cat-picker-list .cat-check").filter(x=>x.checked).map(x=>x.value);
+  $$(".cat-picker-list .cat-pick-row").forEach(row=>{
+    const id=row.dataset.id;
+    const ancestors=(row.dataset.ancestors||"").split(" ").filter(Boolean);
+    row.style.display=ancestors.some(a=>pickerCollapsed.has(a))?"none":"";
+    const toggle=row.querySelector(".cat-pick-toggle");
+    if(toggle&&!toggle.classList.contains("leaf"))toggle.textContent=pickerCollapsed.has(id)?"▸":"▾";
+    const badge=row.querySelector(".cat-pick-badge");
+    const hiddenChecked=pickerCollapsed.has(id)?checkedIds.filter(cid=>cid!==id&&catAncestors(cid).includes(id)).length:0;
+    badge.textContent=hiddenChecked?"已选"+hiddenChecked:"";
+    badge.classList.toggle("hidden",!hiddenChecked);
+  });
 }
 /* 分类选择器：勾选列表 + 现场新增分级（单个/批量/网址收藏共用） */
 function catPickerHTML(selectedIds){
+  // 默认折叠：有子分类的节点先全折叠，再展开已勾选分类的祖先，保证已勾选可见、其余深层收起
+  pickerCollapsed=new Set(data.categories.filter(c=>catChildren(c.id).length).map(c=>c.id));
+  selectedIds.forEach(id=>catAncestors(id).slice(1).forEach(a=>pickerCollapsed.delete(a)));
   // 默认上级：已勾选分类中最深的一个（同深取靠后的），没勾选则顶级
   let defParent=null,defDepth=-1;
   for(const {cat,depth} of catTreeFlat())if(selectedIds.includes(cat.id)&&depth>=defDepth){defDepth=depth;defParent=cat.id}
@@ -1369,6 +1397,14 @@ function catPickerHTML(selectedIds){
 function bindCatPicker(){
   const nameEl=$(".cat-add-name"),parentEl=$(".cat-add-parent"),btn=$(".cat-add-btn"),list=$(".cat-picker-list");
   if(!nameEl||!btn||!list)return;
+  list.onclick=e=>{
+    const toggle=e.target.closest(".cat-pick-toggle:not(.leaf)");if(!toggle)return;
+    const id=toggle.closest(".cat-pick-row").dataset.id;
+    if(pickerCollapsed.has(id))pickerCollapsed.delete(id);else pickerCollapsed.add(id);
+    refreshCatPicker();
+  };
+  list.onchange=e=>{if(e.target.classList.contains("cat-check"))refreshCatPicker()};
+  refreshCatPicker();
   const add=()=>{
     const name=nameEl.value.trim();if(!name){toast("先输入新分类名称");nameEl.focus();return}
     const parentId=parentEl.value||null;
@@ -1384,7 +1420,9 @@ function bindCatPicker(){
       saveData(); /* 立即落盘：即使取消弹窗，新分类也保留 */
     }
     if(!checked.includes(cat.id))checked.push(cat.id);
+    catAncestors(cat.id).slice(1).forEach(a=>pickerCollapsed.delete(a)); /* 展开到新分类所在层级，保证它可见 */
     list.innerHTML=catChecks(checked);
+    refreshCatPicker();
     parentEl.innerHTML=parentOptions(null,parentId); /* 刷新上级选项（含新分类），保持当前上级方便连加同级 */
     nameEl.value="";nameEl.focus();
     renderSidebar();
