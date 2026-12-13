@@ -498,7 +498,7 @@ html[data-theme="dark"] ::-webkit-scrollbar-track{background:var(--paper-soft)}
 <div id="app" class="hidden">
   <div class="topbar">
     <button class="btn ghost small" id="btn-menu">☰ 分类</button>
-    <h1>🔒 秘密空间</h1><span class="script">private</span><span class="save-state" id="page-version" title="页面版本：确认是否已刷新到最新版（只用 q4，禁止自动降级下载）">v2026.12.13-q4only</span>
+    <h1>🔒 秘密空间</h1><span class="script">private</span><span class="save-state" id="page-version" title="页面版本：确认是否已刷新到最新版（只用 q4，禁止自动降级下载）">v2026.12.13-q4wasm</span>
     <div class="tabs">
       <button id="tab-media" class="on">本地媒体</button>
       <button id="tab-bookmarks">网址收藏</button>
@@ -3668,7 +3668,11 @@ function aiClipAttempts(){
   // 降级会联网下载几 GB 耗 VPN 流量。q4 失败就停下报错诊断，绝不自动换版本下载。
   // 无 WebGPU 时唯一例外是 WASM q8，且下载前同样必须弹窗确认（见 aiClipTryFrom）。
   if(!aiGpuInfo||!aiGpuInfo.ok)return[{device:"wasm",dtype:"q8",label:"WASM q8",size:"约834MB"}];
-  return[{device:"webgpu",dtype:"q4",label:"WebGPU q4",size:"约821MB"}];
+  // WebGPU q4 失败后可用同一份已缓存 q4 文件走 WASM（不下载新模型）；关图优化重试应对
+  // 核显 WebGPU 的 ReduceL2/Split zero-sized 算子问题。WASM 级仅在 q4 已完整缓存时出现（TryFrom 校验）。
+  return[{device:"webgpu",dtype:"q4",label:"WebGPU q4",size:"约821MB"},
+    {device:"webgpu",dtype:"q4",label:"WebGPU q4（关图优化）",size:"约821MB",sessionOptions:{graphOptimizationLevel:"disabled"}},
+    {device:"wasm",dtype:"q4",label:"WASM q4（同缓存文件，不下载）",size:"约821MB",cachedOnly:true}];
 }
 let aiClipAttemptIdx=-1,aiClipFailures=[],aiGpuInfo=null,aiClipDead=null;
 let aiRunning=false,aiPaused=false,aiGen=0,aiProgress={done:0,total:0,failed:0};
@@ -4352,7 +4356,7 @@ async function aiProbeGpu(lib){
 function aiGpuSuffix(){return aiGpuInfo?(" · GPU: "+aiGpuInfo.desc+(aiGpuInfo.ok?(" · shader-f16:"+(aiGpuInfo.shaderF16?"有":"无")):"")):""}
 function aiShowDiag(title){
   const ver=(document.getElementById("page-version")||{}).textContent||"未知";
-  const lines=[title,"","页面版本: "+ver+"（应为 v2026.12.13-q4only 只用 q4；若诊断里出现 q4f16/fp32 降级说明是旧版页面，请 Ctrl+F5 强刷）","浏览器: "+navigator.userAgent,
+  const lines=[title,"","页面版本: "+ver+"（应为 v2026.12.13-q4wasm 只用 q4；若诊断里出现 q4f16/fp32 降级说明是旧版页面，请 Ctrl+F5 强刷）","浏览器: "+navigator.userAgent,
     "GPU: "+(aiGpuInfo?aiGpuInfo.desc:"未探测"),
     "shader-f16: "+(aiGpuInfo?(aiGpuInfo.shaderF16?"支持":"不支持"):"?"),
     "maxBufferSize: "+(aiGpuInfo&&aiGpuInfo.maxBufferMB?aiGpuInfo.maxBufferMB+"MB":"?"),
@@ -4404,7 +4408,8 @@ async function aiClipWarmup(lib,model,processor,tokenizer){
     let out;
     try{
       const inputs=await processor(["a"],[aiDummyImage(lib)],{padding:true,truncation:true});
-      out=await model(inputs);
+      const shapes=Object.entries(inputs).map(([k,v])=>k+"["+((v&&(v.dims||v.shape))||[]).join("x")+"]").join(" ");
+      try{out=await model(inputs)}catch(e){e.message=(e&&e.message||e)+"（输入形状 "+shapes+"）";throw e}
     }catch(e){
       throw new Error("双塔 dummy 预热也失败："+(e&&e.message||e)+(singleErrs.length?"（单塔先行失败："+singleErrs.join("；")+"）":""));
     }
@@ -4428,6 +4433,7 @@ async function aiClipTryFrom(lib,tokenizer,processor,startIdx){
     const a=attempts[i];
     if(a.device==="webgpu"&&!gpuOk){aiClipFailures.push(a.label+"：无可用 WebGPU");continue}
     if(!(await aiDtypeCached(a.dtype))){
+      if(a.cachedOnly){aiClipFailures.push(a.label+"：q4 未完整缓存，跳过（不下载）");continue}
       // 任何新下载（含首选 q4）都必须弹窗明示大小确认；部分缓存不算已缓存
       if(!(await aiConfirmDownload(a))){aiClipFailures.push(a.label+"：用户取消下载（无完整本地缓存，省流量）");continue}
     }
@@ -4437,6 +4443,7 @@ async function aiClipTryFrom(lib,tokenizer,processor,startIdx){
       aiStage("加载语义模型（"+a.label+"，"+a.size+"）…");
       // 不传 session_options：graphOptimizationLevel:"all" 对 0.9B 大图优化可能极慢/挂起，用库默认
       model=await aiWithTimeout(lib.AutoModel.from_pretrained(AI_CLIP_ID,{dtype:a.dtype,device:a.device,
+        ...(a.sessionOptions?{session_options:a.sessionOptions}:{}),
         progress_callback:aiProgressCallback("语义",activity,await aiCachedModelFiles())}),180000,"加载语义模型（"+a.label+"）",activity);
       aiStage("语义模型预热推理/编译（"+a.label+"）…");
       const modes=await aiWithTimeout(aiClipWarmup(lib,model,processor,tokenizer),180000,"语义模型预热（"+a.label+"）");
