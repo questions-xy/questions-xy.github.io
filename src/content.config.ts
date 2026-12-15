@@ -43,4 +43,18 @@ const pages = defineCollection({
   schema: z.object({ title: z.string().default(''), lede: z.string().default('') }),
 });
 
-export const collections = { blog, works, pages };
+const gameNotes = defineCollection({
+  loader: glob({ pattern: '**/[^_]*.md', base: './src/content/game-notes' }),
+  schema: z.object({
+    title: z.string(),
+    description: z.string().default(''),
+    pubDate: z.coerce.date(),
+    category: z.enum(['美术', '玩法', '游戏性设计', '数值']).default('玩法'),
+    tags: z.array(z.string()).default([]),
+    game: z.string().default(''),
+    source: z.string().default(''),
+    draft: z.boolean().default(false),
+  }),
+});
+
+export const collections = { blog, works, pages, gameNotes };

@@ -1412,3 +1412,17 @@ dialog.capsule-dialog::backdrop {
 
 .prose video{width:100%;border-radius:14px;margin:16px 0;background:#000}
 .work-cover{display:block}
+
+/* 游戏资料 */
+.note-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:1.6rem;margin-top:1.6rem}
+.note-card{position:relative;padding:1.6rem 1.6rem 1.5rem 2.1rem;background:linear-gradient(90deg,transparent 0 1.55rem,rgba(126,195,232,.45) 1.55rem calc(1.55rem + 2px),transparent calc(1.55rem + 2px)),repeating-linear-gradient(180deg,transparent 0 2.05rem,rgba(244,154,193,.14) 2.05rem calc(2.05rem + 1px)),var(--paper);transition:transform .18s,box-shadow .18s;display:flex;flex-direction:column}
+.note-card:hover{transform:translateY(-4px) rotate(-.4deg);box-shadow:0 16px 34px rgba(190,140,90,.2)}
+.note-card h3{margin:.55rem 0 .4rem;font-family:var(--font-sans);font-weight:900;font-size:1.24rem;line-height:1.45}
+.note-card h3 a{color:var(--ink)} .note-card h3 a:hover{color:var(--pink-deep);text-decoration:none}
+.note-card p{margin:0 0 .9rem;color:var(--ink-soft);font-size:.96rem;flex:1}
+.note-game{font-size:.85rem;color:var(--ink-faint)}
+.note-more{font-weight:700;color:var(--pink-deep);text-decoration:none;margin-top:.8rem}
+.chip.peach{background:#ffe3cf;color:#a85a1e}
+.note-article .note-lede{font-size:1.08rem;color:var(--ink-soft);line-height:1.9}
+.note-source{margin-top:2rem;padding:1rem 1.2rem;border:1px dashed var(--line);border-radius:14px;background:var(--paper-soft,#fff8ee);word-break:break-all}
+@media(max-width:640px){.note-grid{grid-template-columns:1fr}}

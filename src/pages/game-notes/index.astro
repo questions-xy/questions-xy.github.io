@@ -1,0 +1,52 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import GameNoteCard from '../../components/GameNoteCard.astro';
+const notes = (await getCollection('gameNotes', ({ data }) => !data.draft)).sort((a,b)=>b.data.pubDate.valueOf()-a.data.pubDate.valueOf());
+const categories = ['全部','美术','玩法','游戏性设计','数值'];
+const tags = [...new Set(notes.flatMap(n=>n.data.tags))];
+---
+<BaseLayout title="游戏资料" description="收集整理的游戏设计资料：美术、玩法、游戏性设计与数值，先从模拟经营类开始。">
+  <section class="page-hero">
+    <p class="kicker">game design notes ✿</p>
+    <h1 class="page-title">游戏资料 <span class="en">notes</span></h1>
+    <p class="page-lede">每天收集一点游戏设计资料贴进手账：美术怎么做、玩法怎么循环、游戏性怎么设计、数值怎么填。先从模拟经营类开始。</p>
+  </section>
+  <section class="card toolbar tape" aria-label="资料筛选">
+    <label class="search-box"><span class="search-icon" aria-hidden="true">⌕</span>
+      <input id="note-search" type="search" placeholder="搜索标题、简介、参考游戏、标签……" aria-label="搜索游戏资料" /></label>
+    <div class="filter-row" role="group" aria-label="按分类筛选"><span class="label">分类</span>
+      {categories.map(cat=><button type="button" class="filter-btn" data-filter-category={cat} aria-pressed={cat==='全部'?'true':'false'}>{cat}</button>)}
+    </div>
+    <div class="filter-row" role="group" aria-label="按标签筛选"><span class="label">标签</span>
+      <button type="button" class="filter-btn" data-filter-tag="全部" aria-pressed="true">全部</button>
+      {tags.map(tag=><button type="button" class="filter-btn" data-filter-tag={tag} aria-pressed="false">#{tag}</button>)}
+    </div>
+    <p class="result-count" id="result-count" aria-live="polite"></p>
+  </section>
+  <div class="note-grid" id="note-grid">
+    {notes.map(note=><GameNoteCard note={note} />)}
+  </div>
+  <div class="card empty-state" id="empty-state" hidden><p>这一页资料是空的，换个关键词或分类试试吧。</p></div>
+</BaseLayout>
+<script>
+  const searchInput=document.getElementById('note-search') as HTMLInputElement;
+  const items=[...document.querySelectorAll<HTMLElement>('[data-note]')];
+  const categoryBtns=[...document.querySelectorAll<HTMLButtonElement>('[data-filter-category]')];
+  const tagBtns=[...document.querySelectorAll<HTMLButtonElement>('[data-filter-tag]')];
+  const countEl=document.getElementById('result-count'); const emptyEl=document.getElementById('empty-state');
+  let activeCategory='全部', activeTag='全部';
+  function applyFilters(){const q=searchInput.value.trim().toLowerCase();let visible=0;
+    for(const item of items){const show=(activeCategory==='全部'||item.dataset.category===activeCategory)&&(activeTag==='全部'||(item.dataset.tags||'').split(',').includes(activeTag))&&(!q||(item.dataset.search||'').includes(q));item.hidden=!show;if(show)visible++;}
+    if(countEl)countEl.textContent=`共 ${visible} 篇资料`; if(emptyEl)emptyEl.hidden=visible!==0;}
+  function setPressed(btns:HTMLButtonElement[],active:HTMLButtonElement){for(const b of btns)b.setAttribute('aria-pressed',String(b===active));}
+  searchInput.addEventListener('input',applyFilters);
+  for(const btn of categoryBtns)btn.addEventListener('click',()=>{activeCategory=btn.dataset.filterCategory||'全部';setPressed(categoryBtns,btn);applyFilters();});
+  for(const btn of tagBtns)btn.addEventListener('click',()=>{activeTag=btn.dataset.filterTag||'全部';setPressed(tagBtns,btn);applyFilters();});
+  const params=new URLSearchParams(window.location.search);
+  const ic=params.get('category'), it=params.get('tag'), iq=params.get('q');
+  if(ic){const b=categoryBtns.find(x=>x.dataset.filterCategory===ic);if(b){activeCategory=ic;setPressed(categoryBtns,b);}}
+  if(it){const b=tagBtns.find(x=>x.dataset.filterTag===it);if(b){activeTag=it;setPressed(tagBtns,b);}}
+  if(iq)searchInput.value=iq;
+  applyFilters();
+</script>

@@ -4,7 +4,7 @@
   if (!token) return;
   var API = 'https://api.github.com/repos/questions-xy/questions-xy.github.io';
   var editing = false;
-  var dirtySite = {}, dirtyWorks = {}, dirtyPosts = {}; // slug -> {field:value}
+  var dirtySite = {}, dirtyWorks = {}, dirtyPosts = {}, dirtyNotes = {}; // slug -> {field:value}
 
   var style = document.createElement('style');
   style.textContent =
@@ -12,7 +12,7 @@
     '#edit-bar button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:8px 16px;cursor:pointer;background:#f49ac1;color:#fff}' +
     '#edit-bar button.ghost{background:#fff;color:#3d4a63;border:1px solid #e8dfd2}' +
     '#edit-bar .hint{font-size:.85rem;color:#7a8699;padding:0 4px}' +
-    'body.editing [data-edit-site],body.editing [data-edit-work],body.editing [data-edit-post]{outline:2px dashed #f49ac1;outline-offset:3px;border-radius:6px;cursor:text;min-width:20px}' +
+    'body.editing [data-edit-site],body.editing [data-edit-work],body.editing [data-edit-post],body.editing [data-edit-note]{outline:2px dashed #f49ac1;outline-offset:3px;border-radius:6px;cursor:text;min-width:20px}' +
     'body.editing [data-edit-site-image],body.editing [data-edit-work-image]{outline:3px dashed #7ec3e8;outline-offset:3px;cursor:pointer}' +
     'body.editing [data-edit-md]{outline:2px dashed #7ec3e8;outline-offset:6px;cursor:pointer}' +
     'body.editing [data-edit-md]:hover{background:rgba(126,195,232,.06)}' +
@@ -83,7 +83,7 @@
     toggle.textContent = on ? '退出编辑' : '✏️ 编辑此页';
     saveBtn.style.display = on ? '' : 'none';
     hint.textContent = on ? '点文字直接改 · 点图片换图 · 点正文区域改 Markdown' : '';
-    document.querySelectorAll('[data-edit-site],[data-edit-work],[data-edit-post]').forEach(function (el) {
+    document.querySelectorAll('[data-edit-site],[data-edit-work],[data-edit-post],[data-edit-note]').forEach(function (el) {
       el.contentEditable = on ? 'true' : 'false';
       el.spellcheck = false;
     });
@@ -103,6 +103,11 @@
       var pp = el.dataset.editPost.split(':');
       dirtyPosts[pp[0]] = dirtyPosts[pp[0]] || {};
       dirtyPosts[pp[0]][pp[1]] = el.innerText.trim();
+    }
+    if (el.dataset && el.dataset.editNote) {
+      var np = el.dataset.editNote.split(':');
+      dirtyNotes[np[0]] = dirtyNotes[np[0]] || {};
+      dirtyNotes[np[0]][np[1]] = el.innerText.trim();
     }
   });
   document.addEventListener('click', function (e) {
@@ -129,7 +134,7 @@
       return;
     }
     if (md && !e.target.closest('a')) { e.preventDefault(); openMdEditor(md.dataset.editMd); }
-    if (e.target.closest('[data-edit-work] a') || e.target.closest('[data-edit-post] a')) e.preventDefault();
+    if (e.target.closest('[data-edit-work] a') || e.target.closest('[data-edit-post] a') || e.target.closest('[data-edit-note] a')) e.preventDefault();
   }, true);
 
   function setPath(obj, path, value) {
@@ -170,10 +175,22 @@
         return putFile(path, b64encode(text), 'edit post (inline): ' + slug, f.sha);
       }));
     });
+    Object.keys(dirtyNotes).forEach(function (slug) {
+      var fields = dirtyNotes[slug], path = 'src/content/game-notes/' + slug + '.md';
+      jobs.push(getFile(path).then(function (f) {
+        var text = b64decode(f.content);
+        Object.keys(fields).forEach(function (field) {
+          var re = new RegExp('^' + field + ':.*$', 'm');
+          var line = field + ': ' + JSON.stringify(fields[field]);
+          text = re.test(text) ? text.replace(re, line) : text.replace(/^---\n/, '---\n' + line + '\n');
+        });
+        return putFile(path, b64encode(text), 'edit game note (inline): ' + slug, f.sha);
+      }));
+    });
     if (!jobs.length) { hint.textContent = '还没有改动'; return; }
     saveBtn.disabled = true; hint.textContent = '保存中……';
     Promise.all(jobs).then(function () {
-      dirtySite = {}; dirtyWorks = {}; dirtyPosts = {};
+      dirtySite = {}; dirtyWorks = {}; dirtyPosts = {}; dirtyNotes = {};
       hint.textContent = '已保存，约 1–2 分钟后刷新生效';
     }).catch(function (err) { hint.textContent = '保存失败：' + err.message; })
       .finally(function () { saveBtn.disabled = false; });
@@ -210,7 +227,21 @@
       .then(function () { hint.textContent = '手账已新增，约 1–2 分钟后刷新就能看到，再点它编辑正文'; })
       .catch(function (err) { hint.textContent = '新增失败：' + err.message; });
   }
+  function createNote() {
+    var title = prompt('新游戏资料标题', '');
+    if (!title || !title.trim()) return;
+    var cat = prompt('分类（美术 / 玩法 / 游戏性设计 / 数值）', '玩法');
+    if (['美术','玩法','游戏性设计','数值'].indexOf((cat||'').trim()) < 0) cat = '玩法';
+    var slug = 'note-' + Date.now();
+    var today = new Date().toISOString().slice(0, 10);
+    var content = '---\ntitle: ' + JSON.stringify(title.trim()) + '\ndescription: "一句话简介"\npubDate: ' + today + '\ncategory: ' + JSON.stringify(cat.trim()) + '\ntags: ["模拟经营"]\ngame: ""\nsource: ""\n---\n\n正文写在这里，支持 Markdown、表格、图片和视频。\n';
+    hint.textContent = '创建中……';
+    putFile('src/content/game-notes/' + slug + '.md', b64encode(content), 'add game note (inline): ' + title.trim())
+      .then(function () { hint.textContent = '资料已新增，约 1–2 分钟后刷新就能看到，再点它编辑正文'; })
+      .catch(function (err) { hint.textContent = '新增失败：' + err.message; });
+  }
   document.querySelectorAll('.work-grid').forEach(function (g) { addCard(g, '新增作品', createWork); });
+  document.querySelectorAll('.note-grid').forEach(function (g) { addCard(g, '新增游戏资料', createNote); });
   document.querySelectorAll('.post-grid').forEach(function (g) { addCard(g, '新增手账', createPost); });
 
   function addTagButton(container, kind, key) {
@@ -233,7 +264,7 @@
           return putFile('src/data/site.json', b64encode(JSON.stringify(data, null, 2) + '\n'), 'add tag (inline)', f.sha);
         });
       } else {
-        var path = (kind === 'work' ? 'src/content/works/' : 'src/content/blog/') + key + '.md';
+        var path = (kind === 'work' ? 'src/content/works/' : kind === 'note' ? 'src/content/game-notes/' : 'src/content/blog/') + key + '.md';
         job = getFile(path).then(function (f) {
           var text = b64decode(f.content);
           var m = text.match(/^tags: \[(.*)\]$/m);
@@ -252,6 +283,7 @@
   document.querySelectorAll('[data-add-tags-site]').forEach(function (c) { addTagButton(c, 'site', c.dataset.addTagsSite); });
   document.querySelectorAll('[data-add-tags-work]').forEach(function (c) { addTagButton(c, 'work', c.dataset.addTagsWork); });
   document.querySelectorAll('[data-add-tags-post]').forEach(function (c) { addTagButton(c, 'post', c.dataset.addTagsPost); });
+  document.querySelectorAll('[data-add-tags-note]').forEach(function (c) { addTagButton(c, 'note', c.dataset.addTagsNote); });
 
 
   // 删除：作品/手账卡片右上角 ×，标签上的 ×，仅编辑状态显示
@@ -265,20 +297,21 @@
       hint.textContent = '已删除，约 1–2 分钟后刷新生效';
     }).catch(function (err) { hint.textContent = '删除失败：' + err.message; });
   }
-  document.querySelectorAll('.work-card,.post-card').forEach(function (card) {
+  document.querySelectorAll('.work-card,.post-card,.note-card').forEach(function (card) {
     var isWork = card.classList.contains('work-card');
-    var marker = card.querySelector(isWork ? '[data-edit-work]' : '[data-edit-post]');
+    var isNote = card.classList.contains('note-card');
+    var marker = card.querySelector(isWork ? '[data-edit-work]' : isNote ? '[data-edit-note]' : '[data-edit-post]');
     if (!marker) return;
-    var slug = (isWork ? marker.dataset.editWork : marker.dataset.editPost).split(':')[0];
+    var slug = (isWork ? marker.dataset.editWork : isNote ? marker.dataset.editNote : marker.dataset.editPost).split(':')[0];
     var titleEl = card.querySelector('h3');
     card.style.position = 'relative';
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'del-btn'; b.textContent = '✕';
-    b.title = isWork ? '删除这个作品' : '删除这篇手账';
+    b.title = isWork ? '删除这个作品' : isNote ? '删除这篇游戏资料' : '删除这篇手账';
     b.onclick = function (e) {
       e.preventDefault(); e.stopPropagation();
-      deleteFile((isWork ? 'src/content/works/' : 'src/content/blog/') + slug + '.md',
-        (isWork ? '作品「' : '手账「') + (titleEl ? titleEl.innerText.trim() : slug) + '」', card);
+      deleteFile((isWork ? 'src/content/works/' : isNote ? 'src/content/game-notes/' : 'src/content/blog/') + slug + '.md',
+        (isWork ? '作品「' : isNote ? '游戏资料「' : '手账「') + (titleEl ? titleEl.innerText.trim() : slug) + '」', card);
     };
     card.appendChild(b);
   });
@@ -294,7 +327,7 @@
         return putFile('src/data/site.json', b64encode(JSON.stringify(data, null, 2) + '\n'), 'remove tag (inline)', f.sha);
       });
     } else {
-      var path = (kind === 'work' ? 'src/content/works/' : 'src/content/blog/') + key + '.md';
+      var path = (kind === 'work' ? 'src/content/works/' : kind === 'note' ? 'src/content/game-notes/' : 'src/content/blog/') + key + '.md';
       job = getFile(path).then(function (f) {
         var text = b64decode(f.content);
         var m = text.match(/^tags: \[(.*)\]$/m);
@@ -308,7 +341,7 @@
     job.then(function () { hint.textContent = '标签已删除，约 1–2 分钟后刷新生效'; })
       .catch(function (err) { hint.textContent = '删除标签失败：' + err.message; });
   }
-  [['[data-add-tags-site]', 'site', 'addTagsSite'], ['[data-add-tags-work]', 'work', 'addTagsWork'], ['[data-add-tags-post]', 'post', 'addTagsPost']]
+  [['[data-add-tags-site]', 'site', 'addTagsSite'], ['[data-add-tags-work]', 'work', 'addTagsWork'], ['[data-add-tags-post]', 'post', 'addTagsPost'], ['[data-add-tags-note]', 'note', 'addTagsNote']]
     .forEach(function (cfg) {
       document.querySelectorAll(cfg[0]).forEach(function (container) {
         container.querySelectorAll('.chip').forEach(function (chip) {

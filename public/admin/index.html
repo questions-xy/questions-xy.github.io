@@ -52,6 +52,7 @@ button.danger{background:#fff;color:#d9534f;border:1px solid #f0c9c7}button:disa
   <div class="tabs">
     <button id="tabWorks" class="on">作品集</button>
     <button id="tabPosts">手账文章（Markdown）</button>
+    <button id="tabNotes">游戏资料（Markdown）</button>
     <button id="tabSite">网站设置</button>
   </div>
 
@@ -135,6 +136,43 @@ button.danger{background:#fff;color:#d9534f;border:1px solid #f0c9c7}button:disa
         <button class="ghost" id="cancelPost">取消</button>
         <span class="grow"></span>
         <button class="danger hidden" id="deletePost">删除这篇文章</button>
+      </div>
+    </div>
+  </section>
+  <section id="notesPane" class="hidden">
+    <div class="card">
+      <div class="row"><b class="grow">现有游戏资料</b><button class="blue" id="newNote">＋ 新增资料</button></div>
+      <div id="noteList" style="margin-top:14px"></div>
+    </div>
+    <div class="card hidden" id="noteForm">
+      <b id="noteFormTitle">编辑游戏资料</b>
+      <label>标题 *</label><input type="text" id="nTitle">
+      <label>简介</label><input type="text" id="nDesc">
+      <div class="grid2">
+        <div><label>收集日期</label><input type="date" id="nDate"></div>
+        <div><label>分类</label><select id="nCategory"><option>美术</option><option>玩法</option><option>游戏性设计</option><option>数值</option></select></div>
+      </div>
+      <div class="grid2">
+        <div><label>参考游戏</label><input type="text" id="nGame" placeholder="星露谷物语"></div>
+        <div><label>来源链接</label><input type="text" id="nSource" placeholder="https://..."></div>
+      </div>
+      <label>标签（逗号分隔）</label><input type="text" id="nTags">
+      <label>文件名（网址 /game-notes/文件名/，英文小写加连字符）</label><input type="text" id="nSlug" placeholder="my-game-note">
+      <label>正文（Markdown）</label>
+      <div class="row" style="margin-bottom:8px">
+        <button type="button" class="ghost" id="nInsertImgBtn">插入图片</button>
+        <input type="file" id="nInsertImgFile" accept="image/*" class="hidden">
+        <span class="hint">支持 ## 标题、**加粗**、表格、[链接](网址) 等 Markdown 语法</span>
+      </div>
+      <textarea class="md" id="nBody" placeholder="## 小标题&#10;&#10;正文写在这里……"></textarea>
+      <label>预览（Markdown 渲染效果）</label>
+      <div class="preview" id="nPreview"></div>
+      <div class="checks"><label><input type="checkbox" id="nDraft"> 草稿（不在网站上显示）</label></div>
+      <div class="row" style="margin-top:16px">
+        <button id="saveNote">保存资料</button>
+        <button class="ghost" id="cancelNote">取消</button>
+        <span class="grow"></span>
+        <button class="danger hidden" id="deleteNote">删除这篇资料</button>
       </div>
     </div>
   </section>
@@ -228,15 +266,16 @@ async function tryLogin(t){
   localStorage.setItem('pichhome_token',token);
   $('login').classList.add('hidden');$('app').classList.remove('hidden');
   $('who').textContent='已登录：'+OWNER+'/'+REPO;
-  await loadWorks(); await loadPosts(); await loadSite();
+  await loadWorks(); await loadPosts(); await loadNotes(); await loadSite();
 }
 $('loginBtn').onclick=async()=>{const t=$('token').value.trim();if(!t)return msg('先粘贴密钥',false);
   $('loginBtn').disabled=true;try{await tryLogin(t);msg('登录成功，可以开始编辑啦',true);}catch(e){msg('登录失败：'+e.message,false);}finally{$('loginBtn').disabled=false;}};
 $('logout').onclick=()=>{localStorage.removeItem('pichhome_token');location.reload();};
 // ---------- 标签页 ----------
-function showTab(tab,pane){['tabWorks','tabPosts','tabSite'].forEach(t=>$(t).classList.toggle('on',t===tab));['worksPane','postsPane','sitePane'].forEach(p=>$(p).classList.toggle('hidden',p!==pane));}
+function showTab(tab,pane){['tabWorks','tabPosts','tabNotes','tabSite'].forEach(t=>$(t).classList.toggle('on',t===tab));['worksPane','postsPane','notesPane','sitePane'].forEach(p=>$(p).classList.toggle('hidden',p!==pane));}
 $('tabWorks').onclick=()=>showTab('tabWorks','worksPane');
 $('tabPosts').onclick=()=>showTab('tabPosts','postsPane');
+$('tabNotes').onclick=()=>showTab('tabNotes','notesPane');
 $('tabSite').onclick=()=>showTab('tabSite','sitePane');
 // ---------- 作品 ----------
 const CATS=['游戏','网页','影像','3D'];
@@ -416,6 +455,77 @@ $('deletePost').onclick=async()=>{if(!editingPost)return;
   try{const f=await getFile(editingPost.path);
     await gh('/contents/'+editingPost.path,{method:'DELETE',body:JSON.stringify({message:'delete post',sha:f.sha,branch:BRANCH})});
     await loadPosts();$('postForm').classList.add('hidden');msg('文章已删除，约 1–2 分钟后网站更新',true);
+  }catch(e){msg('删除失败：'+e.message,false);}};
+
+
+// ---------- 游戏资料 ----------
+let notes=[], editingNote=null;
+async function loadNotes(){
+  try{
+    const list=await gh('/contents/src/content/game-notes?ref='+BRANCH);
+    notes=list.filter(f=>f.name.endsWith('.md'));
+  }catch(e){ notes=[]; }
+  $('noteList').innerHTML=notes.map((n,i)=>'<div class="item"><div class="grow"><div class="t">'+escapeHtml(n.name.replace(/\.md$/,''))+'</div><div class="d">src/content/game-notes/'+escapeHtml(n.name)+'</div></div><button class="ghost" data-note="'+i+'">编辑</button></div>').join('')||'<p class="hint">还没有游戏资料</p>';
+  document.querySelectorAll('[data-note]').forEach(b=>b.onclick=()=>openNote(notes[+b.dataset.note]));
+}
+function renderNotePreview(){$('nPreview').innerHTML=window.marked?marked.parse($('nBody').value):'<pre>'+escapeHtml($('nBody').value)+'</pre>';}
+async function openNote(n){
+  const f=await getFile(n.path);const{meta,body}=parseFrontmatter(b64decode(f.content));
+  editingNote=n;$('noteFormTitle').textContent='编辑游戏资料';
+  $('nTitle').value=unquote(meta.title);$('nDesc').value=unquote(meta.description);
+  $('nDate').value=(meta.pubDate||'').slice(0,10);$('nCategory').value=unquote(meta.category)||'玩法';
+  $('nGame').value=unquote(meta.game);$('nSource').value=unquote(meta.source);
+  $('nTags').value=(meta.tags||'').replace(/[\[\]"]/g,'');
+  $('nSlug').value=n.name.replace(/\.md$/,'');$('nSlug').disabled=true;
+  $('nBody').value=body.replace(/^\n+/,'');$('nDraft').checked=meta.draft==='true';
+  $('deleteNote').classList.remove('hidden');
+  $('noteForm').classList.remove('hidden');renderNotePreview();$('noteForm').scrollIntoView({behavior:'smooth'});
+}
+$('newNote').onclick=()=>{
+  editingNote=null;$('noteFormTitle').textContent='新增游戏资料';
+  ['nTitle','nDesc','nGame','nSource','nTags','nSlug','nBody'].forEach(id=>$(id).value='');
+  $('nSlug').disabled=false;$('nCategory').value='玩法';
+  $('nDate').value=new Date().toISOString().slice(0,10);$('nDraft').checked=false;
+  $('deleteNote').classList.add('hidden');
+  $('noteForm').classList.remove('hidden');renderNotePreview();$('noteForm').scrollIntoView({behavior:'smooth'});
+};
+$('cancelNote').onclick=()=>$('noteForm').classList.add('hidden');
+$('nBody').addEventListener('input',renderNotePreview);
+$('nInsertImgBtn').onclick=()=>$('nInsertImgFile').click();
+$('nInsertImgFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{msg('图片上传中……',true);const url=await uploadImage(f);
+    const ta=$('nBody');ta.value=ta.value.slice(0,ta.selectionStart)+'\n![]('+url+')\n'+ta.value.slice(ta.selectionStart);
+    renderNotePreview();msg('图片已插入正文，保存资料后生效',true);}catch(err){msg('上传失败：'+err.message,false);}};
+$('saveNote').onclick=async()=>{
+  const title=$('nTitle').value.trim();if(!title)return msg('标题不能为空',false);
+  let slug=$('nSlug').value.trim().toLowerCase().replace(/[^a-z0-9-]/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'');
+  if(!editingNote&&!slug)slug='note-'+Date.now();
+  const tags=$('nTags').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean);
+  const fm=['---',
+    'title: '+JSON.stringify(title),
+    'description: '+JSON.stringify($('nDesc').value.trim()||title),
+    'pubDate: '+($('nDate').value||new Date().toISOString().slice(0,10)),
+    'category: '+JSON.stringify($('nCategory').value),
+    'tags: ['+tags.map(t=>JSON.stringify(t)).join(', ')+']',
+    'game: '+JSON.stringify($('nGame').value.trim()),
+    'source: '+JSON.stringify($('nSource').value.trim())];
+  if($('nDraft').checked)fm.push('draft: true');
+  fm.push('---','');
+  const content=fm.join('\n')+$('nBody').value.trim()+'\n';
+  const path=editingNote?editingNote.path:'src/content/game-notes/'+slug+'.md';
+  $('saveNote').disabled=true;
+  try{
+    let sha=null;
+    if(editingNote){sha=(await getFile(path)).sha;}
+    await putFile(path,b64encode(content),(editingNote?'edit game note: ':'add game note: ')+title,sha);
+    await loadNotes();$('noteForm').classList.add('hidden');msg('游戏资料已保存，约 1–2 分钟后网站更新',true);
+  }catch(e){msg('保存失败：'+e.message,false);}finally{$('saveNote').disabled=false;}
+};
+$('deleteNote').onclick=async()=>{if(!editingNote)return;
+  if(!confirm('确定删除这篇游戏资料吗？'))return;
+  try{const f=await getFile(editingNote.path);
+    await gh('/contents/'+editingNote.path,{method:'DELETE',body:JSON.stringify({message:'delete game note',sha:f.sha,branch:BRANCH})});
+    await loadNotes();$('noteForm').classList.add('hidden');msg('游戏资料已删除，约 1–2 分钟后网站更新',true);
   }catch(e){msg('删除失败：'+e.message,false);}};
 
 // ---------- 网站设置 ----------

@@ -1,0 +1,33 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+export async function getStaticPaths(){
+  const notes=(await getCollection('gameNotes',({data})=>!data.draft)).sort((a,b)=>b.data.pubDate.valueOf()-a.data.pubDate.valueOf());
+  return notes.map((note,index)=>({params:{slug:note.id},props:{note,newer:index>0?notes[index-1]:null,older:index<notes.length-1?notes[index+1]:null}}));
+}
+const {note,newer,older}=Astro.props;
+const {Content}=await render(note);
+const formatDate=(d:Date)=>d.toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'});
+const catClass={'美术':'pink','玩法':'blue','游戏性设计':'mint','数值':'peach'}[note.data.category]||'pink';
+---
+<BaseLayout title={note.data.title} description={note.data.description}>
+  <article class="card article note-article tape">
+    <div class="meta">
+      <a class={`chip ${catClass}`} href={`/game-notes/?category=${encodeURIComponent(note.data.category)}`} data-edit-note={`${note.id}:category`}>{note.data.category}</a>
+      <time datetime={note.data.pubDate.toISOString()}>收集于 {formatDate(note.data.pubDate)}</time>
+      {note.data.game && <span class="note-game">🎮 参考：{note.data.game}</span>}
+    </div>
+    <h1 data-edit-note={`${note.id}:title`}>{note.data.title}</h1>
+    <p class="note-lede" data-edit-note={`${note.id}:description`}>{note.data.description}</p>
+    <div class="tag-list" data-add-tags-note={note.id}>
+      {note.data.tags.map(tag=><a class="chip" href={`/game-notes/?tag=${encodeURIComponent(tag)}`}>#{tag}</a>)}
+    </div>
+    <div class="prose" data-edit-md={`src/content/game-notes/${note.id}.md`}><Content /></div>
+    {note.data.source && <p class="note-source">📎 资料来源：<a href={note.data.source} target="_blank" rel="noopener noreferrer">{note.data.source}</a></p>}
+    <p><a href="/game-notes/">← 回到游戏资料列表</a></p>
+  </article>
+  <nav class="article-nav" aria-label="上一篇 / 下一篇">
+    {older ? <a class="card" href={`/game-notes/${older.id}/`}><span class="dir">← 更早一篇</span>{older.data.title}</a> : <span />}
+    {newer && <a class="card next" href={`/game-notes/${newer.id}/`}><span class="dir">更新一篇 →</span>{newer.data.title}</a>}
+  </nav>
+</BaseLayout>
